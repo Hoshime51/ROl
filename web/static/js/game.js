@@ -224,8 +224,10 @@ async function refreshState() {
     updateInventoryList();
 
     if (data.terminada) {
-        addNarrative(`💀 ${data.causa_muerte || "Has muerto"}`, "error");
+        showDeathScreen(data.causa_muerte);
+        return;
     }
+    checkLevelUp();
 }
 
 function updateCharacterPanel(char) {
@@ -239,7 +241,11 @@ function updateCharacterPanel(char) {
     updateBar("energia", char.energia, char.energia_max);
     updateBar("saciedad", char.saciedad, 100);
 
-    document.getElementById("char-nivel").textContent = char.nivel;
+    const nivelEl = document.getElementById("char-nivel");
+    nivelEl.textContent = char.nivel;
+    if (char.puntos_pendientes > 0) {
+        nivelEl.innerHTML = `${char.nivel} <span style="color: var(--gold-bright); cursor: pointer;" onclick="showLevelUpModal()" title="Tenés puntos sin distribuir">⬆️${char.puntos_pendientes}</span>`;
+    }
     document.getElementById("char-exp").textContent = `${char.experiencia}/${char.experiencia_siguiente}`;
     document.getElementById("char-dinero").textContent = char.dinero_texto;
     document.getElementById("char-banco").textContent = char.banco_texto;
@@ -304,7 +310,11 @@ async function doAction(accion, params = {}) {
         updateInventoryList();
     }
     if (data.muerte) {
-        addNarrative(data.muerte, "error");
+        showDeathScreen(data.muerte);
+        return;
+    }
+    if (data.state) {
+        checkLevelUp();
     }
 }
 
@@ -332,14 +342,43 @@ async function updateNpcsList() {
     data.forEach(npc => {
         const card = document.createElement("div");
         card.className = "npc-card";
+        let actionBtn = "";
+        if (npc.es_companero) {
+            actionBtn = `<button class="btn btn-secondary btn-small" onclick="event.stopPropagation(); dismissCompanion('${npc.id}')">Despedir</button>`;
+        } else if (npc.puede_reclutar) {
+            actionBtn = `<button class="btn btn-primary btn-small" onclick="event.stopPropagation(); recruitCompanion('${npc.id}')">🤝 Reclutar</button>`;
+        } else if (!npc.confianza_suficiente) {
+            actionBtn = `<span style="font-size: 0.75rem; color: var(--text-dim);">Ganate su confianza para reclutar</span>`;
+        }
         card.innerHTML = `
-            <h4>${npc.nombre}</h4>
+            <h4>${npc.nombre} ${npc.es_companero ? "🤝" : ""}</h4>
             <p>${npc.descripcion}</p>
             <div class="npc-impression">${npc.impresion}</div>
+            <div style="margin-top: 8px; display: flex; gap: 6px; justify-content: flex-end;">${actionBtn}</div>
         `;
         card.onclick = () => openDialogue(npc);
         container.appendChild(card);
     });
+}
+
+async function recruitCompanion(npcId) {
+    const data = await api("/action/reclutar", { method: "POST", body: { npc_id: npcId } });
+    if (data.resultado) addNarrative(data.resultado, "success");
+    if (data.state) {
+        gameState = data.state;
+        updateCharacterPanel(data.state.character);
+    }
+    updateNpcsList();
+}
+
+async function dismissCompanion(npcId) {
+    const data = await api("/action/despedir", { method: "POST", body: { npc_id: npcId } });
+    if (data.resultado) addNarrative(data.resultado, "system");
+    if (data.state) {
+        gameState = data.state;
+        updateCharacterPanel(data.state.character);
+    }
+    updateNpcsList();
 }
 
 function openDialogue(npc) {
@@ -653,18 +692,55 @@ async function updateCombatUI() {
     actionsContainer.innerHTML = "";
     if (data.es_turno_jugador && !data.terminado) {
         const enemigos = data.combatientes.filter(c => c.es_enemigo && c.vivo);
+
+        // Fila 1: Ataques básicos
+        const rowAttacks = document.createElement("div");
+        rowAttacks.className = "combat-action-row";
         enemigos.forEach(enemy => {
             const btn = document.createElement("button");
-            btn.className = "btn btn-danger";
-            btn.textContent = `🗡️ Atacar ${enemy.nombre}`;
+            btn.className = "btn btn-danger btn-small";
+            btn.textContent = `🗡️ ${enemy.nombre}`;
             btn.onclick = () => combatAttack(enemy.id);
-            actionsContainer.appendChild(btn);
+            rowAttacks.appendChild(btn);
         });
+        actionsContainer.appendChild(rowAttacks);
+
+        // Fila 2: Acciones especiales
+        const rowSpecial = document.createElement("div");
+        rowSpecial.className = "combat-action-row";
+
         const defBtn = document.createElement("button");
-        defBtn.className = "btn btn-secondary";
+        defBtn.className = "btn btn-secondary btn-small";
         defBtn.textContent = "🛡️ Defender";
-        defBtn.onclick = () => addNarrative("Te pones en guardia.", "combat");
-        actionsContainer.appendChild(defBtn);
+        defBtn.onclick = () => combatAction("combate_defender");
+        rowSpecial.appendChild(defBtn);
+
+        const magicBtn = document.createElement("button");
+        magicBtn.className = "btn btn-secondary btn-small";
+        magicBtn.textContent = "✨ Magia";
+        magicBtn.onclick = () => showCombatMagic(enemigos);
+        rowSpecial.appendChild(magicBtn);
+
+        const itemBtn = document.createElement("button");
+        itemBtn.className = "btn btn-secondary btn-small";
+        itemBtn.textContent = "🧪 Items";
+        itemBtn.onclick = () => showCombatItems();
+        rowSpecial.appendChild(itemBtn);
+
+        const fleeBtn = document.createElement("button");
+        fleeBtn.className = "btn btn-secondary btn-small";
+        fleeBtn.textContent = "🏃 Huir";
+        fleeBtn.onclick = () => combatAction("combate_huir");
+        rowSpecial.appendChild(fleeBtn);
+
+        actionsContainer.appendChild(rowSpecial);
+
+        // Área para submenús (magia/items)
+        const submenu = document.createElement("div");
+        submenu.id = "combat-submenu";
+        submenu.className = "combat-submenu";
+        actionsContainer.appendChild(submenu);
+
     } else if (data.terminado) {
         const btn = document.createElement("button");
         btn.className = "btn btn-primary";
@@ -691,7 +767,92 @@ async function combatAttack(objetivoId) {
         log.appendChild(entry);
         log.scrollTop = log.scrollHeight;
     }
+    if (data.muerte) {
+        addNarrative(data.muerte, "error");
+        document.getElementById("combat-modal").classList.add("hidden");
+        return;
+    }
     updateCombatUI();
+}
+
+async function combatAction(accion, params = {}) {
+    const data = await api(`/action/${accion}`, { method: "POST", body: params });
+    if (data.resultado) {
+        addNarrative(data.resultado, "combat");
+        const log = document.getElementById("combat-log");
+        const entry = document.createElement("div");
+        entry.textContent = data.resultado;
+        log.appendChild(entry);
+        log.scrollTop = log.scrollHeight;
+    }
+    if (data.state) {
+        gameState = data.state;
+        updateCharacterPanel(data.state.character);
+    }
+    if (data.muerte) {
+        addNarrative(data.muerte, "error");
+        document.getElementById("combat-modal").classList.add("hidden");
+        return;
+    }
+    // Si el combate terminó (huida exitosa), cerrar modal
+    const combatCheck = await api("/combat");
+    if (!combatCheck.en_combate) {
+        document.getElementById("combat-modal").classList.add("hidden");
+        refreshState();
+        return;
+    }
+    updateCombatUI();
+}
+
+async function showCombatMagic(enemigos) {
+    const submenu = document.getElementById("combat-submenu");
+    if (!submenu) return;
+
+    const data = await api("/combat/opciones");
+    if (!data.hechizos || data.hechizos.length === 0) {
+        submenu.innerHTML = '<p style="color: var(--text-dim); font-size: 0.85rem;">No tienes hechizos en tu grimorio.</p>';
+        return;
+    }
+
+    submenu.innerHTML = '<p style="color: var(--gold); font-size: 0.85rem; margin-bottom: 8px;">✨ Elige hechizo y objetivo:</p>';
+    data.hechizos.forEach(h => {
+        const row = document.createElement("div");
+        row.className = "combat-submenu-row";
+        const disabled = !h.puede_usar ? "disabled" : "";
+        const estilo = !h.puede_usar ? "opacity: 0.4;" : "";
+        row.innerHTML = `
+            <span style="${estilo}">${h.nombre} (${h.costo_mana} maná)</span>
+            <span>
+                ${enemigos.map(e =>
+                    `<button class="btn btn-danger btn-small" style="${estilo}" ${disabled}
+                        onclick="combatAction('combate_magia', {hechizo_id: '${h.id}', objetivo_id: '${e.id}'})">${e.nombre}</button>`
+                ).join(" ")}
+            </span>
+        `;
+        submenu.appendChild(row);
+    });
+}
+
+async function showCombatItems() {
+    const submenu = document.getElementById("combat-submenu");
+    if (!submenu) return;
+
+    const data = await api("/combat/opciones");
+    if (!data.items || data.items.length === 0) {
+        submenu.innerHTML = '<p style="color: var(--text-dim); font-size: 0.85rem;">No tienes items usables en combate.</p>';
+        return;
+    }
+
+    submenu.innerHTML = '<p style="color: var(--gold); font-size: 0.85rem; margin-bottom: 8px;">🧪 Elige item:</p>';
+    data.items.forEach(item => {
+        const btn = document.createElement("button");
+        btn.className = "btn btn-secondary btn-small";
+        btn.style.marginRight = "6px";
+        const efecto = Object.entries(item.efecto).map(([k, v]) => `+${v} ${k}`).join(", ");
+        btn.textContent = `${item.nombre} x${item.cantidad} (${efecto})`;
+        btn.onclick = () => combatAction("combate_item", { item_id: item.id });
+        submenu.appendChild(btn);
+    });
 }
 
 async function processEnemyTurn() {
@@ -761,6 +922,82 @@ async function chooseCard(indice) {
         gameState = data.state;
         updateCharacterPanel(data.state.character);
     }
+}
+
+// ═══ Muerte ═══
+
+function showDeathScreen(causa) {
+    const char = gameState?.character;
+    document.getElementById("death-cause").textContent = causa || "Tu vida llegó a su fin.";
+    
+    if (char) {
+        document.getElementById("death-stats").innerHTML = `
+            <div class="sheet-item"><span>Nombre</span><span>${char.nombre}</span></div>
+            <div class="sheet-item"><span>Nivel alcanzado</span><span>${char.nivel}</span></div>
+            <div class="sheet-item"><span>Edad</span><span>${char.edad} años</span></div>
+            <div class="sheet-item"><span>Raza</span><span>${char.raza}</span></div>
+        `;
+    }
+    showScreen("death");
+}
+
+// ═══ Level Up ═══
+
+function checkLevelUp() {
+    const char = gameState?.character;
+    if (char && char.puntos_pendientes > 0) {
+        showLevelUpModal();
+    }
+}
+
+function showLevelUpModal() {
+    const char = gameState?.character;
+    if (!char) return;
+
+    document.getElementById("levelup-points").textContent = char.puntos_pendientes;
+    
+    const container = document.getElementById("levelup-attrs");
+    container.innerHTML = "";
+    
+    Object.entries(char.atributos).forEach(([key, attr]) => {
+        const row = document.createElement("div");
+        row.className = "levelup-attr-row";
+        row.innerHTML = `
+            <span class="attr-name">${attr.nombre}</span>
+            <div class="attr-controls">
+                <span class="attr-value" id="lu-attr-${key}">${attr.valor}</span>
+                <button onclick="distributePoint('${key}')" id="lu-btn-${key}">+</button>
+            </div>
+        `;
+        container.appendChild(row);
+    });
+    
+    document.getElementById("levelup-modal").classList.remove("hidden");
+}
+
+async function distributePoint(attr) {
+    const data = await api("/distribuir_punto", { method: "POST", body: { atributo: attr } });
+    if (data.error) {
+        alert(data.error);
+        return;
+    }
+    if (data.state) {
+        gameState = data.state;
+        updateCharacterPanel(data.state.character);
+        
+        const char = data.state.character;
+        document.getElementById("levelup-points").textContent = char.puntos_pendientes;
+        document.getElementById(`lu-attr-${attr}`).textContent = char.atributos[attr].valor;
+        
+        if (char.puntos_pendientes <= 0) {
+            closeLevelUp();
+            addNarrative(data.mensaje, "success");
+        }
+    }
+}
+
+function closeLevelUp() {
+    document.getElementById("levelup-modal").classList.add("hidden");
 }
 
 // ═══ Init ═══

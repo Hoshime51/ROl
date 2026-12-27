@@ -282,6 +282,28 @@
         </div>
     </div>
 
+    <!-- Pantalla de muerte -->
+    <div id="screen-death" class="screen">
+        <div class="death-container">
+            <h1 class="death-title">💀 HAS MUERTO 💀</h1>
+            <p id="death-cause" class="death-cause">—</p>
+            <div id="death-stats" class="death-stats"></div>
+            <p class="death-message">Tu historia termina aquí­. El mundo sigue su curso sin vos.</p>
+            <p class="death-ironman">Guardado Ironman: esta partida no se puede reanudar.</p>
+            <button class="btn btn-primary" onclick="showScreen('menu')">Volver al menú</button>
+        </div>
+    </div>
+
+    <!-- Modal de Level Up -->
+    <div id="levelup-modal" class="modal-overlay hidden">
+        <div class="modal-content levelup-content">
+            <h2>⬆️ ¡Subiste de nivel!</h2>
+            <p class="levelup-subtitle">Tenés <span id="levelup-points">0</span> puntos para distribuir entre tus atributos.</p>
+            <div id="levelup-attrs" class="levelup-attrs"></div>
+            <button class="btn btn-primary" onclick="closeLevelUp()" id="levelup-done">Listo</button>
+        </div>
+    </div>
+
     <script src="{{ url_for('static', filename='js/game.js') }}"></script>
 </body>
 </html>

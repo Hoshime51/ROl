@@ -927,6 +927,36 @@ class Game:
         )
         self.combate_actual.combatientes["protagonista"] = prog
 
+        # Agregar compañeros activos al combate
+        from npc.npc import NPC
+        for comp_id in char.companeros_activos:
+            npc_data = self.state.npcs.get(comp_id)
+            if not npc_data:
+                continue
+            npc = NPC.from_dict(npc_data)
+            if not npc.esta_vivo():
+                continue
+            # Stats del compañero basados en su nivel
+            nivel = npc.get("nivel", 1) if hasattr(npc, "get") else npc.nivel
+            comp = Combatiente(
+                id=f"comp_{comp_id}",
+                nombre=npc.nombre,
+                es_protagonista=False,
+                es_enemigo=False,
+                vida=40 + nivel * 10,
+                vida_max=40 + nivel * 10,
+                mana=20 + nivel * 5,
+                mana_max=20 + nivel * 5,
+                ataque_fisico=8 + nivel * 2,
+                defensa_fisica=6 + nivel,
+                ataque_magico=8 + nivel * 2,
+                defensa_magica=6 + nivel,
+                velocidad=8 + nivel,
+                personalidad_ia=npc.personalidad.get("ia_combate", "equilibrada"),
+                indicacion_jugadora=npc.indicacion_general,
+            )
+            self.combate_actual.combatientes[comp.id] = comp
+
         # Estadísticas base por tipo de enemigo
         ENEMY_STATS = {
             "lobo":          {"vida": 35, "ataque": 8,  "defensa": 4, "velocidad": 12, "exp": 30},
@@ -1026,6 +1056,194 @@ class Game:
 
         return msg
 
+    def accion_combate_defender(self) -> str:
+        """El protagonista se pone en guardia: reduce el daño a la mitad hasta su próximo turno."""
+        if not self.combate_actual:
+            return "No hay combate en curso."
+
+        actual = self.combate_actual.combatiente_actual()
+        if not actual or not actual.es_protagonista:
+            return "No es tu turno."
+
+        actual.defendiendo = True
+        msg = f"🛡️ {actual.nombre} se pone en guardia. El próximo daño recibido se reduce a la mitad."
+
+        self.combate_actual.avanzar_turno()
+        fin = self.combate_actual.verificar_fin()
+        sig = self.combate_actual.combatiente_actual()
+        if sig and not fin:
+            msg += f"\n\n▶ Turno de: {sig.nombre}"
+
+        self._guardar("combate_defender", {}, {})
+        return msg
+
+    def accion_combate_magia(self, hechizo_id: str, objetivo_id: str) -> str:
+        """Lanza un hechizo en combate."""
+        if not self.combate_actual:
+            return "No hay combate en curso."
+
+        char = self._get_char()
+        actual = self.combate_actual.combatiente_actual()
+        if not actual or not actual.es_protagonista:
+            return "No es tu turno."
+
+        hb_data = char.grimorio.get(hechizo_id)
+        if not hb_data:
+            return "No conoces ese hechizo."
+
+        from magic.spells import Hechizo
+        hechizo = Hechizo.from_dict(hb_data)
+
+        if char.mana < hechizo.costo_mana:
+            return f"No tienes suficiente maná. Necesitas {hechizo.costo_mana} y tienes {char.mana}."
+
+        objetivo = self.combate_actual.combatientes.get(objetivo_id)
+        if not objetivo or not objetivo.esta_vivo():
+            return "Objetivo no válido."
+
+        # Consumir maná
+        char.usar_mana(hechizo.costo_mana)
+        actual.mana = char.mana
+
+        # Tirada de magia
+        from rules.dice import tirada_con_rasgos
+        resultado = tirada_con_rasgos(
+            char, f"magia_{hechizo.elemento}", "INT",
+            hechizo.dificultad_base,
+            f"Lanzar {hechizo.nombre}", hechizo.riesgo,
+            rng=self.rng,
+        )
+
+        msg = resultado.desglose_str()
+
+        if resultado.exito:
+            # Daño mágico
+            potencia = 10 + hb_data.get("dominio", 0) // 5
+            golpe = calcular_dano(actual, objetivo, potencia, es_magico=True, rng=self.rng)
+            objetivo.aplicar_dano(golpe.dano_final)
+            self.combate_actual.registro.append(golpe)
+            msg += (f"\n✨ {hechizo.nombre} impacta en {objetivo.nombre}.\n"
+                    f"   Daño mágico: {golpe.dano_final}\n"
+                    f"   {objetivo.nombre}: {objetivo.vida}/{objetivo.vida_max} HP")
+            if not objetivo.esta_vivo():
+                msg += f"\n💀 {objetivo.nombre} ha sido derrotado!"
+            # Registrar práctica
+            from progression.domain import registrar_practica
+            msg_dominio = registrar_practica(char, hechizo_id)
+            if msg_dominio:
+                msg += f"\n{msg_dominio}"
+        else:
+            msg += f"\n❌ El hechizo falla. {hechizo.riesgo}"
+
+        self._sync_char(char)
+
+        # Avanzar turno
+        self.combate_actual.avanzar_turno()
+        fin = self.combate_actual.verificar_fin()
+        if fin:
+            msg += f"\n\n🏆 ¡Combate terminado: {fin}!"
+            if fin == "victoria":
+                exp = sum(30 for c in self.combate_actual.combatientes.values() if c.es_enemigo)
+                for m in ganar_experiencia(char, exp):
+                    msg += f"\n{m}"
+                self._sync_char(char)
+            self.combate_actual = None
+        else:
+            sig = self.combate_actual.combatiente_actual()
+            if sig:
+                msg += f"\n\n▶ Turno de: {sig.nombre}"
+
+        self._guardar("combate_magia", {"hechizo": hechizo_id, "objetivo": objetivo_id},
+                      {"exito": resultado.exito})
+        return msg
+
+    def accion_combate_item(self, item_id: str) -> str:
+        """Usa un item consumible en combate."""
+        if not self.combate_actual:
+            return "No hay combate en curso."
+
+        char = self._get_char()
+        actual = self.combate_actual.combatiente_actual()
+        if not actual or not actual.es_protagonista:
+            return "No es tu turno."
+
+        from inventory.items import obtener_item, TipoItem
+        item = obtener_item(item_id)
+        if not item or item.tipo != TipoItem.CONSUMIBLE:
+            return "Ese item no se puede usar en combate."
+
+        if char.inventario.get(item_id, 0) <= 0:
+            return "No tienes ese item."
+
+        # Consumir item
+        char.inventario[item_id] -= 1
+        if char.inventario[item_id] <= 0:
+            del char.inventario[item_id]
+
+        # Aplicar efecto
+        efecto = item.efecto_consumible
+        partes = []
+        if "vida" in efecto:
+            char.curar(efecto["vida"])
+            actual.vida = char.vida
+            partes.append(f"+{efecto['vida']} HP")
+        if "mana" in efecto:
+            char.recuperar_mana(efecto["mana"])
+            actual.mana = char.mana
+            partes.append(f"+{efecto['mana']} maná")
+        if "saciedad" in efecto:
+            char.comer(efecto["saciedad"])
+            partes.append(f"+{efecto['saciedad']} saciedad")
+
+        msg = f"🧪 Usaste {item.nombre}. {' '.join(partes)}"
+        self._sync_char(char)
+
+        # Avanzar turno
+        self.combate_actual.avanzar_turno()
+        sig = self.combate_actual.combatiente_actual()
+        if sig:
+            msg += f"\n\n▶ Turno de: {sig.nombre}"
+
+        self._guardar("combate_item", {"item": item_id}, {})
+        return msg
+
+    def accion_combate_huir(self) -> str:
+        """Intenta huir del combate. Tirada de Destreza."""
+        if not self.combate_actual:
+            return "No hay combate en curso."
+
+        char = self._get_char()
+        actual = self.combate_actual.combatiente_actual()
+        if not actual or not actual.es_protagonista:
+            return "No es tu turno."
+
+        from rules.dice import tirada_con_rasgos
+        # Dificultad basada en la velocidad promedio de los enemigos
+        enemigos = [c for c in self.combate_actual.combatientes.values() if c.es_enemigo and c.esta_vivo()]
+        vel_promedio = sum(c.velocidad for c in enemigos) / max(1, len(enemigos))
+        dificultad = max(8, int(10 + vel_promedio - char.atributos.efectivo("DES")))
+
+        resultado = tirada_con_rasgos(
+            char, "huir", "DES", dificultad,
+            "Intentar huir del combate", "Los enemigos podrían atraparte y atacar.",
+            rng=self.rng,
+        )
+
+        msg = resultado.desglose_str()
+
+        if resultado.exito:
+            msg += "\n\n🏃 ¡Logras escapar del combate!"
+            self.combate_actual = None
+        else:
+            msg += "\n\n❌ No logras escapar. ¡Los enemigos te bloquean el paso!"
+            self.combate_actual.avanzar_turno()
+            sig = self.combate_actual.combatiente_actual()
+            if sig:
+                msg += f"\n▶ Turno de: {sig.nombre}"
+
+        self._guardar("combate_huir", {}, {"exito": resultado.exito})
+        return msg
+
     def accion_combate_turno_enemigo(self) -> str:
         """Procesa el turno de un enemigo o compañero autónomo."""
         if not self.combate_actual:
@@ -1112,6 +1330,97 @@ class Game:
 
         self._guardar("combate_turno_enemigo", {}, {"resultado": msg[:200]})
         return msg
+
+    def accion_reclutar(self, npc_id: str) -> str:
+        """Intenta reclutar un NPC como compañero.
+
+        Requiere una relación de confianza mínima. Máximo 4 compañeros
+        activos (5 en total con el protagonista).
+        """
+        char = self._get_char()
+        if not char:
+            return "No hay personaje."
+
+        npc_data = self.state.npcs.get(npc_id)
+        if not npc_data:
+            return "No hay nadie así­."
+
+        from npc.npc import NPC
+        npc = NPC.from_dict(npc_data)
+
+        if not npc.esta_vivo():
+            return f"{npc.nombre} ya no está."
+
+        if npc_id in char.companeros_activos:
+            return f"{npc.nombre} ya es tu compañero."
+
+        if len(char.companeros_activos) >= 4:
+            return "Tu grupo está completo (máximo 4 compañeros + vos = 5)."
+
+        # Verificar que está en la misma ubicación
+        if npc.ubicacion_actual_id != char.ubicacion_actual:
+            return f"{npc.nombre} no está aquí­."
+
+        # Verificar confianza mínima
+        from npc.relationships import DimensionRelacion
+        confianza = npc.relacion_con_protagonista.valor(DimensionRelacion.CONFIANZA)
+        if confianza < 15:
+            return (f"{npc.nombre} todavía no confía lo suficiente en vos para unirse. "
+                    f"Hablá con ella/él, ayudala/lo, ganate su confianza.")
+
+        # Reclutar
+        char.companeros_activos.append(npc_id)
+        npc.objetivo_actual = f"Acompañar a {char.nombre}"
+        self.state.npcs[npc_id] = npc.to_dict()
+        self._sync_char(char)
+        self._guardar("reclutar", {"npc": npc_id}, {})
+
+        return (f"🤝 ¡{npc.nombre} se une a tu grupo! "
+                f"Ahora luchará a tu lado con su propio criterio. "
+                f"Grupo: {len(char.companeros_activos) + 1}/5.")
+
+    def accion_despedir(self, npc_id: str) -> str:
+        """Despide a un compañero del grupo."""
+        char = self._get_char()
+        if not char:
+            return "No hay personaje."
+
+        if npc_id not in char.companeros_activos:
+            return "Esa persona no es tu compañera."
+
+        char.companeros_activos.remove(npc_id)
+
+        npc_data = self.state.npcs.get(npc_id)
+        if npc_data:
+            from npc.npc import NPC
+            npc = NPC.from_dict(npc_data)
+            npc.objetivo_actual = ""
+            # La relación baja un poco por despedirla/lo
+            from npc.relationships import DimensionRelacion
+            npc.relacion_con_protagonista.modificar(DimensionRelacion.CONFIANZA, -5)
+            self.state.npcs[npc_id] = npc.to_dict()
+
+        self._sync_char(char)
+        self._guardar("despedir", {"npc": npc_id}, {})
+
+        npc_nombre = npc_data.get("nombre", npc_id) if npc_data else npc_id
+        return f"{npc_nombre} deja el grupo. Los caminos se separan por ahora."
+
+    def accion_companeros(self) -> str:
+        """Lista los compañeros activos."""
+        char = self._get_char()
+        if not char:
+            return "No hay personaje."
+
+        if not char.companeros_activos:
+            return "No tienes compañeros. Ganate la confianza de alguien y reclutralo."
+
+        lineas = [f"═══ Grupo ({len(char.companeros_activos) + 1}/5) ═══", f"  ⭐ {char.nombre} (vos)"]
+        for npc_id in char.companeros_activos:
+            npc_data = self.state.npcs.get(npc_id)
+            if npc_data:
+                lineas.append(f"  🤝 {npc_data['nombre']} — Nivel {npc_data.get('nivel', 1)}")
+        return "\n".join(lineas)
 
     def accion_ver_impresion(self, npc_id: str) -> str:
         """Muestra la impresión textual de un NPC (sin valores numéricos)."""

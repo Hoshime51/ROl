@@ -50,6 +50,7 @@ def char_to_json(char):
         "nivel": char.nivel,
         "experiencia": char.experiencia,
         "experiencia_siguiente": char.experiencia_siguiente,
+        "puntos_pendientes": char.atributos.puntos_nivel_pendientes,
         "vida": char.vida,
         "vida_max": char.vida_max,
         "mana": char.mana,
@@ -116,16 +117,22 @@ def get_npcs_presentes():
     char = game._get_char()
     if not char or not game.state:
         return []
+    from npc.relationships import DimensionRelacion
     presentes = []
     for npc_id, npc_data in game.state.npcs.items():
         from npc.npc import NPC
         npc = NPC.from_dict(npc_data)
         if npc.esta_vivo() and npc.ubicacion_actual_id == char.ubicacion_actual:
+            confianza = npc.relacion_con_protagonista.valor(DimensionRelacion.CONFIANZA)
+            es_companero = npc_id in char.companeros_activos
             presentes.append({
                 "id": npc.id,
                 "nombre": npc.nombre,
                 "descripcion": npc.descripcion,
                 "impresion": npc.impresion_textual(),
+                "es_companero": es_companero,
+                "puede_reclutar": confianza >= 15 and not es_companero and len(char.companeros_activos) < 4,
+                "confianza_suficiente": confianza >= 15,
             })
     return presentes
 
@@ -262,6 +269,22 @@ def api_action(accion):
         resultado = game.accion_combate_atacar(objetivo_id)
     elif accion == "turno_enemigo":
         resultado = game.accion_combate_turno_enemigo()
+    elif accion == "combate_defender":
+        resultado = game.accion_combate_defender()
+    elif accion == "combate_magia":
+        resultado = game.accion_combate_magia(
+            data.get("hechizo_id", ""), data.get("objetivo_id", "")
+        )
+    elif accion == "combate_item":
+        resultado = game.accion_combate_item(data.get("item_id", ""))
+    elif accion == "combate_huir":
+        resultado = game.accion_combate_huir()
+    elif accion == "reclutar":
+        resultado = game.accion_reclutar(data.get("npc_id", ""))
+    elif accion == "despedir":
+        resultado = game.accion_despedir(data.get("npc_id", ""))
+    elif accion == "companeros":
+        resultado = game.accion_companeros()
     elif accion == "guardar":
         game._guardar("manual_web", {}, {})
         resultado = "✅ Partida guardada."
@@ -417,6 +440,71 @@ def api_combat():
         "es_turno_jugador": actual and actual.es_protagonista,
         "terminado": cb.terminado,
         "resultado": cb.resultado,
+    })
+
+
+@app.route("/api/combat/opciones")
+def api_combat_opciones():
+    """Opciones disponibles para el jugador en combate: hechizos e items."""
+    char = game._get_char()
+    if not char:
+        return jsonify({"error": "No hay personaje"}), 400
+
+    hechizos = [
+        {
+            "id": hid,
+            "nombre": h["nombre"],
+            "costo_mana": h["costo_mana"],
+            "elemento": h["elemento"],
+            "puede_usar": char.mana >= h["costo_mana"],
+        }
+        for hid, h in char.grimorio.items()
+    ]
+
+    from inventory.items import obtener_item, TipoItem
+    items = []
+    inv = char.inventario
+    if isinstance(inv, dict) and "items" in inv:
+        inv = inv["items"]
+    for item_id, cantidad in (inv or {}).items():
+        item = obtener_item(item_id)
+        if item and item.tipo == TipoItem.CONSUMIBLE and ("vida" in item.efecto_consumible or "mana" in item.efecto_consumible):
+            items.append({
+                "id": item.id,
+                "nombre": item.nombre,
+                "cantidad": cantidad,
+                "efecto": item.efecto_consumible,
+            })
+
+    return jsonify({"hechizos": hechizos, "items": items, "mana_actual": char.mana})
+
+
+@app.route("/api/distribuir_punto", methods=["POST"])
+def api_distribuir_punto():
+    """Distribuye un punto de atributo pendiente."""
+    char = game._get_char()
+    if not char:
+        return jsonify({"error": "No hay personaje"}), 400
+
+    data = request.json or {}
+    attr = data.get("atributo", "")
+
+    from character.attributes import ATRIBUTOS
+    if attr not in ATRIBUTOS:
+        return jsonify({"error": "Atributo inválido"}), 400
+
+    if char.atributos.puntos_nivel_pendientes <= 0:
+        return jsonify({"error": "No tienes puntos pendientes"}), 400
+
+    char.atributos.base[attr] = char.atributos.base.get(attr, 10) + 1
+    char.atributos.puntos_nivel_pendientes -= 1
+    game._sync_char(char)
+    game._guardar("distribuir_punto", {"atributo": attr}, {})
+
+    return jsonify({
+        "ok": True,
+        "mensaje": f"+1 {attr}. Quedan {char.atributos.puntos_nivel_pendientes} puntos.",
+        "state": state_to_json(),
     })
 
 

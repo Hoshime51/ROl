@@ -234,6 +234,135 @@ ITEMS_INICIALES = {
         descripcion="Ilumina la oscuridad.",
         peso=0.5, valor=2,
     ),
+    # --- Armas avanzadas ---
+    "espada_largahoja": Item(
+        id="espada_largahoja", nombre="Espada largahoja", tipo=TipoItem.ARMA,
+        descripcion="Hoja larga yafilada, forjada para caballeros.",
+        peso=2.2, valor=500, slot="arma",
+        dano=14, precision=3, costo_energia=3,
+        stats={"FUE": 2, "DES": 1},
+    ),
+    "arco_largo": Item(
+        id="arco_largo", nombre="Arco largo de tejo", tipo=TipoItem.ARMA,
+        descripcion="Arco de gran alcance usado por los exploradores élficos.",
+        peso=1.2, valor=400, slot="arma",
+        dano=8, precision=5, alcance="largo",
+        stats={"DES": 3},
+        efectos_especiales=[
+            {"contexto": "ataque_largo", "tipo": "bonificador", "valor": 3},
+        ],
+    ),
+    "baculo_arcano": Item(
+        id="baculo_arcano", nombre="Báculo arcano", tipo=TipoItem.ARMA,
+        descripcion="Báculo de madera antigua con un cristal en la punta.",
+        peso=1.0, valor=350, slot="arma",
+        dano=4, precision=1,
+        stats={"INT": 3, "SAB": 1},
+        efectos_especiales=[
+            {"contexto": "magia", "tipo": "bonificador", "valor": 2},
+        ],
+    ),
+    "daga_sombre": Item(
+        id="daga_sombre", nombre="Daga de las sombras", tipo=TipoItem.ARMA,
+        descripcion="Hoja curva que parece absorber la luz.",
+        peso=0.5, valor=450, slot="arma",
+        dano=9, precision=4, costo_energia=1,
+        stats={"DES": 2},
+        efectos_especiales=[
+            {"contexto": "sigilo", "tipo": "ventaja"},
+            {"contexto": "ataque_sorpresa", "tipo": "bonificador", "valor": 4},
+        ],
+    ),
+    # --- Armaduras avanzadas ---
+    "armadura_placas": Item(
+        id="armadura_placas", nombre="Armadura de placas", tipo=TipoItem.ARMADURA,
+        descripcion="Placas de acero pulido. Máxima protección, mínimo sigilo.",
+        peso=15.0, valor=800, slot="pecho",
+        defensa_fisica=12, defensa_magica=4,
+        stats={"FUE": 1, "DES": -2},
+        efectos_especiales=[
+            {"contexto": "sigilo", "tipo": "desventaja"},
+        ],
+    ),
+    "tunica_magica": Item(
+        id="tunica_magica", nombre="Túnica de tejemagia", tipo=TipoItem.ARMADURA,
+        descripcion="Túnica entretejida con hilos arcanos que absorben magia.",
+        peso=1.5, valor=600, slot="pecho",
+        defensa_fisica=2, defensa_magica=10,
+        stats={"INT": 2, "SAB": 2},
+    ),
+    "casco_guardia": Item(
+        id="casco_guardia", nombre="Casco de la guardia", tipo=TipoItem.ARMADURA,
+        descripcion="Casco de acero con la insignia de Valdeluz.",
+        peso=2.0, valor=200, slot="cabeza",
+        defensa_fisica=4, defensa_magica=1,
+        stats={"CON": 1},
+    ),
+    # --- Accesorios ---
+    "amuleto_vida": Item(
+        id="amuleto_vida", nombre="Amuleto de vitalidad", tipo=TipoItem.ACCESORIO,
+        descripcion="Piedra verde que late como un corazón.",
+        peso=0.1, valor=500, slot="cuello",
+        stats={"CON": 3},
+    ),
+    "anillo_sabiduria": Item(
+        id="anillo_sabiduria", nombre="Anillo del sabio", tipo=TipoItem.ACCESORIO,
+        descripcion="Anillo de plata con runas élficas.",
+        peso=0.05, valor=550, slot="anillo",
+        stats={"INT": 2, "SAB": 2},
+    ),
+    "botas_viento": Item(
+        id="botas_viento", nombre="Botas del viento", tipo=TipoItem.ARMADURA,
+        descripcion="Botas livianas que parecen no tocar el suelo.",
+        peso=0.8, valor=400, slot="pies",
+        defensa_fisica=2,
+        stats={"DES": 3},
+        efectos_especiales=[
+            {"contexto": "huir", "tipo": "bonificador", "valor": 3},
+            {"contexto": "sigilo", "tipo": "ventaja"},
+        ],
+    ),
+    # --- Consumibles ---
+    "pocion_vida_grande": Item(
+        id="pocion_vida_grande", nombre="Poción de vida mayor", tipo=TipoItem.CONSUMIBLE,
+        descripcion="Restaura 60 puntos de vida.",
+        peso=0.3, valor=100,
+        efecto_consumible={"vida": 60},
+    ),
+    "pocion_mana_grande": Item(
+        id="pocion_mana_grande", nombre="Poción de maná mayor", tipo=TipoItem.CONSUMIBLE,
+        descripcion="Restaura 50 puntos de maná.",
+        peso=0.3, valor=110,
+        efecto_consumible={"mana": 50},
+    ),
+    "elixir_energia": Item(
+        id="elixir_energia", nombre="Elixir de energía", tipo=TipoItem.CONSUMIBLE,
+        descripcion="Restaura 50 puntos de energía.",
+        peso=0.2, valor=60,
+        efecto_consumible={"energia": 50},
+    ),
+    "racion_viaje": Item(
+        id="racion_viaje", nombre="Ración de viaje", tipo=TipoItem.CONSUMIBLE,
+        descripcion="Comida seca que dura días. Nutritiva pero insípida.",
+        peso=0.5, valor=15,
+        efecto_consumible={"saciedad": 50},
+    ),
+    # --- Materiales ---
+    "mineral_hierro": Item(
+        id="mineral_hierro", nombre="Mineral de hierro", tipo=TipoItem.MATERIAL,
+        descripcion="Mineral crudo para forjar.",
+        peso=2.0, valor=20,
+    ),
+    "esencia_magica": Item(
+        id="esencia_magica", nombre="Esencia mágica", tipo=TipoItem.MATERIAL,
+        descripcion="Cristal con magia residual. Usado en alquimia.",
+        peso=0.1, valor=80,
+    ),
+    "piel_lobo": Item(
+        id="piel_lobo", nombre="Piel de lobo", tipo=TipoItem.MATERIAL,
+        descripcion="Piel gruesa de lobo. Sirve para peletería.",
+        peso=1.5, valor=35,
+    ),
 }
 
 

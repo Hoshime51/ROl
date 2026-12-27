@@ -274,10 +274,101 @@ def crear_herrero() -> NPC:
     return npc
 
 
+def crear_capitan_guardia() -> NPC:
+    """Capitán de la guardia: estricto pero justo, posible duelo en la ciudad."""
+    npc = NPC(
+        id="capitan",
+        nombre="Capitán Roderik",
+        descripcion="Capitán de la guardia municipal. Cicatriz en la ceja, armadura impecable.",
+        raza_id="humano",
+        personalidad={"sociable": 0.3, "estricto": 0.9, "justo": 0.8, "orgulloso": 0.7,
+                       "ia_combate": "cautelosa"},
+        valores_morales={"orden": 0.95, "justicia": 0.85, "deber": 0.9},
+        ubicacion_actual_id="ciudad_valdeluz",
+        nivel=5,
+        dinero=800,
+    )
+    npc.rutinas = [
+        Rutina(6, 12, "ciudad_valdeluz", "Patrullar la muralla"),
+        Rutina(12, 13, "posada_ciervo", "Almorzar"),
+        Rutina(13, 20, "ciudad_valdeluz", "Supervisar la guardia"),
+    ]
+    return npc
+
+
+def crear_curandera() -> NPC:
+    """Curandera del templo: amable, solidaria, buena para reclutar."""
+    npc = NPC(
+        id="curandera",
+        nombre="Hermana Alma",
+        descripcion="Curandera del templo de la Luz. Manos suaves, sonrisa serena.",
+        raza_id="humano",
+        personalidad={"sociable": 0.8, "solidaria": 0.95, "paciente": 0.9,
+                       "ia_combate": "solidaria"},
+        valores_morales={"compasión": 0.95, "honestidad": 0.8, "humildad": 0.85},
+        ubicacion_actual_id="ciudad_valdeluz",
+        nivel=4,
+        dinero=200,
+    )
+    npc.rutinas = [
+        Rutina(7, 12, "ciudad_valdeluz", "Atender en el templo"),
+        Rutina(12, 13, "posada_ciervo", "Almorzar"),
+        Rutina(13, 19, "ciudad_valdeluz", "Visitar enfermos"),
+    ]
+    return npc
+
+
+def crear_comerciante() -> NPC:
+    """Comerciante viajero: chismoso, siempre tiene noticias y bienes."""
+    npc = NPC(
+        id="comerciante",
+        nombre="Ferro el Viajero",
+        descripcion="Comerciante de roads. Carretón lleno de merkaderías y noticias de tierras lejanas.",
+        raza_id="humano",
+        personalidad={"sociable": 0.9, "chismoso": 0.85, "codicioso": 0.6,
+                       "ia_combate": "cautelosa"},
+        valores_morales={"negocio": 0.9, "lealtad": 0.5, "curiosidad": 0.8},
+        ubicacion_actual_id="ciudad_valdeluz",
+        nivel=3,
+        dinero=3000,
+    )
+    npc.rutinas = [
+        Rutina(8, 18, "ciudad_valdeluz", "Vender en la plaza"),
+        Rutina(18, 22, "posada_ciervo", "Socializar en la posada"),
+    ]
+    return npc
+
+
+def crear_exploradora() -> NPC:
+    """Exploradora experimentada: posible compañera de aventuras."""
+    npc = NPC(
+        id="exploradora",
+        nombre="Kira",
+        descripcion="Exploradora de ojos verdes y botas gastadas. Conoce las rutas peligrosas.",
+        raza_id="elfo",
+        personalidad={"sociable": 0.5, "aventurera": 0.9, "independiente": 0.8,
+                       "ia_combate": "agresiva"},
+        valores_morales={"libertad": 0.9, "lealtad": 0.7, "supervivencia": 0.85},
+        ubicacion_actual_id="ciudad_valdeluz",
+        nivel=6,
+        dinero=600,
+    )
+    npc.rutinas = [
+        Rutina(6, 10, "posada_ciervo", "Desayunar y planar rutas"),
+        Rutina(10, 18, "ruta_bosque", "Explorar el bosque"),
+        Rutina(18, 22, "posada_ciervo", "Descansar y compartir historias"),
+    ]
+    return npc
+
+
 NPCS_INICIALES = {
     "iria": crear_iria,
     "panadera": crear_panadera,
     "herrero": crear_herrero,
+    "capitan": crear_capitan_guardia,
+    "curandera": crear_curandera,
+    "comerciante": crear_comerciante,
+    "exploradora": crear_exploradora,
 }
 
 

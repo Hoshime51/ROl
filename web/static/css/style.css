@@ -953,9 +953,36 @@ h1, h2, h3, h4 {
 
 .combat-actions {
     display: flex;
+    flex-direction: column;
+    gap: 8px;
+    justify-content: center;
+}
+
+.combat-action-row {
+    display: flex;
     gap: 8px;
     flex-wrap: wrap;
     justify-content: center;
+}
+
+.combat-submenu {
+    margin-top: 12px;
+    padding: 12px;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+}
+.combat-submenu:empty {
+    display: none;
+}
+.combat-submenu-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 0;
+    font-size: 0.85rem;
+    flex-wrap: wrap;
 }
 
 /* ═══ Despertar ═══ */
@@ -1139,6 +1166,121 @@ h1, h2, h3, h4 {
 }
 ::-webkit-scrollbar-thumb:hover {
     background: var(--gold-dim);
+}
+
+/* ═══ Pantalla de muerte ═══ */
+#screen-death {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(ellipse at center, #1a0505 0%, var(--bg-dark) 70%);
+}
+#screen-death.active {
+    display: flex;
+}
+.death-container {
+    text-align: center;
+    max-width: 500px;
+    padding: 40px;
+}
+.death-title {
+    font-size: 3rem;
+    color: var(--red-bright);
+    text-shadow: 0 0 40px rgba(168, 50, 50, 0.5);
+    margin-bottom: 16px;
+    letter-spacing: 0.15em;
+}
+.death-cause {
+    font-size: 1.2rem;
+    color: var(--text);
+    font-style: italic;
+    margin-bottom: 24px;
+}
+.death-stats {
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px;
+    margin-bottom: 24px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    text-align: left;
+}
+.death-message {
+    color: var(--text-dim);
+    font-style: italic;
+    margin-bottom: 8px;
+}
+.death-ironman {
+    color: var(--gold-dim);
+    font-size: 0.85rem;
+    margin-bottom: 28px;
+}
+
+/* ═══ Level Up ═══ */
+.levelup-content {
+    text-align: center;
+    max-width: 500px;
+}
+.levelup-subtitle {
+    color: var(--text-dim);
+    margin-bottom: 20px;
+}
+#levelup-points {
+    color: var(--gold-bright);
+    font-weight: 700;
+    font-size: 1.2rem;
+}
+.levelup-attrs {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 20px;
+}
+.levelup-attr-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 16px;
+    background: var(--bg-panel-light);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+}
+.levelup-attr-row .attr-name {
+    font-family: 'Cinzel', serif;
+    color: var(--text);
+}
+.levelup-attr-row .attr-controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.levelup-attr-row .attr-value {
+    font-size: 1.2rem;
+    color: var(--text-bright);
+    font-weight: 600;
+    min-width: 30px;
+    text-align: center;
+}
+.levelup-attr-row button {
+    width: 32px;
+    height: 32px;
+    border: 1px solid var(--gold-dim);
+    background: var(--bg-panel);
+    color: var(--gold);
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 1.1rem;
+}
+.levelup-attr-row button:hover:not(:disabled) {
+    border-color: var(--gold-bright);
+    background: var(--gold-dim);
+    color: var(--bg-dark);
+}
+.levelup-attr-row button:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
 }
 
 /* ═══ Utilidades ═══ */
