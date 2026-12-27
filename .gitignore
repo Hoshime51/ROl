@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+saves/*.db
+saves/*.db-wal
+saves/*.db-shm
+clave.txt

@@ -1,0 +1,194 @@
+{
+  "rasgos": [
+    {
+      "id": "genio_magico",
+      "nombre": "Genio mágico",
+      "tipo": "favorable",
+      "costo": 5,
+      "descripcion": "Tienes un talento natural para la magia.",
+      "efectos": [
+        {"contexto": "aprender_hechizos", "tipo": "ventaja", "valor": 0, "descripcion": "Ventaja al aprender hechizos nuevos"}
+      ]
+    },
+    {
+      "id": "constitucion_debil",
+      "nombre": "Constitución débil",
+      "tipo": "desfavorable",
+      "costo": -3,
+      "descripcion": "Tu cuerpo es frágil.",
+      "efectos": [
+        {"contexto": "resistir_agotamiento", "tipo": "desventaja", "valor": 0, "descripcion": "Desventaja al resistir el agotamiento"}
+      ]
+    },
+    {
+      "id": "oido_fino",
+      "nombre": "Oído fino",
+      "tipo": "favorable",
+      "costo": 2,
+      "descripcion": "Detectas sonidos que otros no oyen.",
+      "efectos": [
+        {"contexto": "detectar_sonido", "tipo": "ventaja", "valor": 0, "descripcion": "Ventaja al detectar presencias por el sonido"}
+      ]
+    },
+    {
+      "id": "formacion_arcana",
+      "nombre": "Formación arcana",
+      "tipo": "favorable",
+      "costo": 3,
+      "descripcion": "Estudiaste magia en una academia.",
+      "efectos": [
+        {"contexto": "descifrar_runas", "tipo": "bonificador", "valor": 2, "descripcion": "+2 al descifrar runas conocidas"}
+      ]
+    },
+    {
+      "id": "vertigo",
+      "nombre": "Vértigo",
+      "tipo": "desfavorable",
+      "costo": -2,
+      "descripcion": "Las alturas te Paralizan.",
+      "efectos": [
+        {"contexto": "equilibrio_altura", "tipo": "desventaja", "valor": 0, "descripcion": "Desventaja a mantener el equilibrio a gran altura"}
+      ]
+    },
+    {
+      "id": "manos_temblorosas",
+      "nombre": "Manos temblorosas",
+      "tipo": "desfavorable",
+      "costo": -2,
+      "descripcion": "Tus manos no son firme bajo presión.",
+      "efectos": [
+        {"contexto": "cerradura_presion", "tipo": "bonificador", "valor": -2, "descripcion": "-2 al manipular una cerradura bajo presión"}
+      ]
+    },
+    {
+      "id": "timidez",
+      "nombre": "Timidez",
+      "tipo": "desfavorable",
+      "costo": -2,
+      "descripcion": "Te cuesta iniciar conversaciones con desconocidos.",
+      "efectos": [
+        {"contexto": "iniciar_conversacion", "tipo": "bonificador", "valor": -2, "descripcion": "-2 al iniciar conversaciones con desconocidos"}
+      ]
+    },
+    {
+      "id": "carisma_natural",
+      "nombre": "Carisma natural",
+      "tipo": "favorable",
+      "costo": 3,
+      "descripcion": "La gente responde bien a ti.",
+      "efectos": [
+        {"contexto": "negociacion", "tipo": "bonificador", "valor": 2, "descripcion": "+2 a las tiradas de negociación"}
+      ]
+    },
+    {
+      "id": "resistente_frio",
+      "nombre": "Resistente al frío",
+      "tipo": "favorable",
+      "costo": 2,
+      "descripcion": "El frío apenas te afecta.",
+      "efectos": [
+        {"contexto": "resistir_frio", "tipo": "ventaja", "valor": 0, "descripcion": "Ventaja al resistir el frío intenso"}
+      ]
+    },
+    {
+      "id": "sangre_dulce",
+      "nombre": "Sangre dulce",
+      "tipo": "desfavorable",
+      "costo": -1,
+      "descripcion": "Los insectos te prefieren a ti.",
+      "efectos": [
+        {"contexto": "evitar_insectos", "tipo": "desventaja", "valor": 0, "descripcion": "Desventaja al evitar insectos y alimañas"}
+      ]
+    },
+    {
+      "id": "memoria_fotografica",
+      "nombre": "Memoria fotográfica",
+      "tipo": "favorable",
+      "costo": 4,
+      "descripcion": "Recordás todo lo que ves con lujo de detalle.",
+      "efectos": [
+        {"contexto": "recordar", "tipo": "bonificador", "valor": 3, "descripcion": "+3 al recordar información o rutas"}
+      ]
+    },
+    {
+      "id": "pies_livianos",
+      "nombre": "Pies livianos",
+      "tipo": "favorable",
+      "costo": 2,
+      "descripcion": "Caminás sin hacer ruido.",
+      "efectos": [
+        {"contexto": "sigilo", "tipo": "ventaja", "valor": 0, "descripcion": "Ventaja al moverte en silencio"}
+      ]
+    },
+    {
+      "id": "miedo_oscuridad",
+      "nombre": "Miedo a la oscuridad",
+      "tipo": "desfavorable",
+      "costo": -2,
+      "descripcion": "La oscuridad te paraliza.",
+      "efectos": [
+        {"contexto": "oscuridad", "tipo": "desventaja", "valor": 0, "descripcion": "Desventaja en acciones en la oscuridad"}
+      ]
+    },
+    {
+      "id": "sangre_fria",
+      "nombre": "Sangre fría",
+      "tipo": "favorable",
+      "costo": 3,
+      "descripcion": "Mantenés la calma bajo presión.",
+      "efectos": [
+        {"contexto": "presion", "tipo": "bonificador", "valor": 2, "descripcion": "+2 a tiradas bajo presión o en combate"}
+      ]
+    },
+    {
+      "id": "codicia",
+      "nombre": "Codicia",
+      "tipo": "desfavorable",
+      "costo": -2,
+      "descripcion": "El oro te ciega. Te cuesta soltar el dinero.",
+      "efectos": [
+        {"contexto": "negociacion", "tipo": "bonificador", "valor": -2, "descripcion": "-2 al regatear cuando comprás (siempre querés pagar menos de lo justo)"}
+      ]
+    },
+    {
+      "id": "afinidad_bestias",
+      "nombre": "Afinidad con bestias",
+      "tipo": "favorable",
+      "costo": 3,
+      "descripcion": "Los animales confían en vos.",
+      "efectos": [
+        {"contexto": "tratar_animales", "tipo": "ventaja", "valor": 0, "descripcion": "Ventaja al calmar o montar animales"}
+      ]
+    },
+    {
+      "id": "enfermizo",
+      "nombre": "Enfermizo",
+      "tipo": "desfavorable",
+      "costo": -3,
+      "descripcion": "Tu cuerpo es propenso a enfermedades.",
+      "efectos": [
+        {"contexto": "resistir_enfermedad", "tipo": "desventaja", "valor": 0, "descripcion": "Desventaja al resistir enfermedades y venenos"}
+      ]
+    },
+    {
+      "id": "voz_melodiosa",
+      "nombre": "Voz melodiosa",
+      "tipo": "favorable",
+      "costo": 2,
+      "descripcion": "Tu voz cautiva a quien te escucha.",
+      "efectos": [
+        {"contexto": "persuadir", "tipo": "bonificador", "valor": 2, "descripcion": "+2 a tiradas de persuasión y arte"}
+      ]
+    },
+    {
+      "id": "pesadillas",
+      "nombre": "Pesadillas recurrentes",
+      "tipo": "desfavorable",
+      "costo": -1,
+      "descripcion": "Dormís mal y despertás agotado.",
+      "efectos": [
+        {"contexto": "descansar", "tipo": "bonificador", "valor": -1, "descripcion": "Recuperás 1 punto menos de energía al dormir"}
+      ]
+    }
+  ]
+}
