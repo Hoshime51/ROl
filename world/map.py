@@ -62,6 +62,7 @@ class Ubicacion:
     # Peligro (dificultad propia del mundo, NO escala con el nivel)
     nivel_peligro: int = 1
     enemigos: list = field(default_factory=list)
+    zona_segura: bool = False  # True = no hay combates aleatorios (ciudades, interiores)
 
     # Servicios disponibles
     servicios: list = field(default_factory=list)  # ej: ["posada", "tienda", "banco", "gremio"]
@@ -78,6 +79,7 @@ class Ubicacion:
             "interiores": self.interiores, "descubierta": self.descubierta,
             "cambios_partida": self.cambios_partida,
             "nivel_peligro": self.nivel_peligro, "enemigos": self.enemigos,
+            "zona_segura": self.zona_segura,
             "servicios": self.servicios, "horarios": self.horarios,
         }
 
@@ -130,6 +132,9 @@ MAPA_INICIAL = {
         },
         interiores=["academia_valdeluz", "posada_ciervo", "tienda_general", "banco_valdeluz"],
         conexiones=["ruta_bosque", "ruta_montana", "puerto_valdeluz"],
+        # En la ciudad solo podés pelear en duelos/entrenamiento con guardias
+        enemigos=["guardia"],  # Duelo de entrenamiento, no a muerte
+        zona_segura=True,
     ),
     # Interiores de la ciudad
     "academia_valdeluz": Ubicacion(
@@ -142,6 +147,8 @@ MAPA_INICIAL = {
         descubierta=False,
         servicios=["biblioteca", "aula", "observatorio"],
         interiores=["biblioteca_academia", "aula_academia", "observatorio_academia"],
+        enemigos=[],
+        zona_segura=True,
     ),
     "biblioteca_academia": Ubicacion(
         id="biblioteca_academia",
@@ -150,6 +157,8 @@ MAPA_INICIAL = {
         descripcion="Miles de tomos sobre magia, historia y planes.",
         padre_id="academia_valdeluz",
         descubierta=False,
+        enemigos=[],
+        zona_segura=True,
     ),
     "aula_academia": Ubicacion(
         id="aula_academia",
@@ -158,6 +167,8 @@ MAPA_INICIAL = {
         descripcion="Un aula con ventanas altas y pupitres de madera.",
         padre_id="academia_valdeluz",
         descubierta=False,
+        enemigos=[],
+        zona_segura=True,
     ),
     "observatorio_academia": Ubicacion(
         id="observatorio_academia",
@@ -166,6 +177,8 @@ MAPA_INICIAL = {
         descripcion="Torre alta para observar los astros y los planes.",
         padre_id="academia_valdeluz",
         descubierta=False,
+        enemigos=[],
+        zona_segura=True,
     ),
     "posada_ciervo": Ubicacion(
         id="posada_ciervo",
@@ -175,6 +188,8 @@ MAPA_INICIAL = {
         padre_id="ciudad_valdeluz",
         descubierta=False,
         servicios=["comida", "bebida", "habitacion", "baño"],
+        enemigos=[],
+        zona_segura=True,
     ),
     "tienda_general": Ubicacion(
         id="tienda_general",
@@ -184,6 +199,8 @@ MAPA_INICIAL = {
         padre_id="ciudad_valdeluz",
         descubierta=False,
         servicios=["comprar", "vender"],
+        enemigos=[],
+        zona_segura=True,
     ),
     "banco_valdeluz": Ubicacion(
         id="banco_valdeluz",
@@ -193,6 +210,8 @@ MAPA_INICIAL = {
         padre_id="ciudad_valdeluz",
         descubierta=False,
         servicios=["depositar", "retirar", "prestamo"],
+        enemigos=[],
+        zona_segura=True,
     ),
     # Rutas
     "ruta_bosque": Ubicacion(
@@ -229,6 +248,8 @@ MAPA_INICIAL = {
         descubierta=False,
         conexiones=["ciudad_valdeluz"],
         servicios=["barco", "tienda"],
+        enemigos=[],
+        zona_segura=True,
     ),
     # Lugares lejanos
     "bosque_ancestral": Ubicacion(
@@ -289,6 +310,32 @@ MAPA_INICIAL = {
         conexiones=["portal_espiritual"],  # Siempre hay forma de volver
     ),
 }
+
+
+def obtener_enemigos_aleatorios(ubicacion_id: str, rng, estado_mundo: dict = None) -> list:
+    """Devuelve una lista de enemigos aleatoria según la zona.
+
+    - Zonas seguras sin enemigos: lista vacía (no se puede combatir).
+    - Ciudad: solo guardias (duelo de entrenamiento).
+    - Zonas peligrosas: 1-3 enemigos de la lista de la zona.
+    """
+    ubic = MAPA_INICIAL.get(ubicacion_id)
+    if not ubic:
+        return []
+
+    if ubic.zona_segura and not ubic.enemigos:
+        return []  # Zona completamente segura
+
+    if not ubic.enemigos:
+        return []
+
+    # En zona segura con enemigos (ciudad): solo 1 guardia (duelo)
+    if ubic.zona_segura:
+        return [rng.choice(ubic.enemigos)]
+
+    # Zona peligrosa: 1 a 3 enemigos
+    cantidad = rng.randint(1, min(3, len(ubic.enemigos) + 1))
+    return [rng.choice(ubic.enemigos) for _ in range(cantidad)]
 
 
 def obtener_ubicacion(ubicacion_id: str, estado_mundo: dict) -> Optional[Ubicacion]:

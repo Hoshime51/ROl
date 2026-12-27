@@ -255,7 +255,7 @@ def api_action(accion):
         dias = data.get("dias", 7)
         resultado = game.accion_descansar_largo(dias, "entrenar_esgrima")
     elif accion == "combatir":
-        enemigos = data.get("enemigos", ["lobo"])
+        enemigos = data.get("enemigos")  # None = sortear según zona
         resultado = game.accion_combatir(enemigos)
     elif accion == "atacar":
         objetivo_id = data.get("objetivo_id", "")
@@ -356,6 +356,9 @@ def api_map():
             "descripcion": actual.descripcion if actual else "",
             "servicios": actual.servicios if actual else [],
             "conexiones": actual.conexiones if actual else [],
+            "zona_segura": actual.zona_segura if actual else False,
+            "nivel_peligro": actual.nivel_peligro if actual else 0,
+            "tiene_enemigos": len(actual.enemigos) > 0 if actual else False,
         } if actual else None,
     })
 

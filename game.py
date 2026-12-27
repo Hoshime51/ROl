@@ -888,11 +888,24 @@ class Game:
                 f"   {hechizo.efecto}\n"
                 f"   Guardado en tu grimorio.")
 
-    def accion_combatir(self, enemigos: list) -> str:
-        """Inicia un combate."""
+    def accion_combatir(self, enemigos: list = None) -> str:
+        """Inicia un combate. Si no se especifican enemigos, se sortean
+        según la zona actual del personaje."""
         char = self._get_char()
         if not char:
             return "No hay personaje."
+
+        # Si no se especifican enemigos, sortear según la zona
+        if not enemigos:
+            from world.map import obtener_enemigos_aleatorios
+            enemigos = obtener_enemigos_aleatorios(char.ubicacion_actual, self.rng, self.state.mundo)
+
+            if not enemigos:
+                from world.map import MAPA_INICIAL
+                ubic = MAPA_INICIAL.get(char.ubicacion_actual)
+                nombre_zona = ubic.nombre if ubic else char.ubicacion_actual
+                return (f"🕊️ {nombre_zona} es una zona segura. No hay enemigos aquí­. "
+                        f"Si querés pelear, andá a una zona peligrosa como el camino del bosque o las ruinas.")
 
         self.combate_actual = EstadoCombate()
 
@@ -914,17 +927,34 @@ class Game:
         )
         self.combate_actual.combatientes["protagonista"] = prog
 
+        # Estadísticas base por tipo de enemigo
+        ENEMY_STATS = {
+            "lobo":          {"vida": 35, "ataque": 8,  "defensa": 4, "velocidad": 12, "exp": 30},
+            "bandido":       {"vida": 45, "ataque": 10, "defensa": 6, "velocidad": 10, "exp": 45},
+            "guardia":       {"vida": 60, "ataque": 12, "defensa": 10, "velocidad": 8, "exp": 40},
+            "troll":         {"vida": 80, "ataque": 16, "defensa": 8, "velocidad": 5, "exp": 80},
+            "harpía":        {"vida": 40, "ataque": 11, "defensa": 5, "velocidad": 16, "exp": 55},
+            "esqueleto":     {"vida": 30, "ataque": 9,  "defensa": 7, "velocidad": 7, "exp": 35},
+            "espectro":      {"vida": 35, "ataque": 13, "defensa": 4, "velocidad": 11, "exp": 50},
+            "espíritu_del_bosque": {"vida": 55, "ataque": 12, "defensa": 6, "velocidad": 13, "exp": 65},
+        }
+
         # Agregar enemigos
         for i, enum_id in enumerate(enemigos):
+            stats = ENEMY_STATS.get(enum_id, {"vida": 40, "ataque": 8, "defensa": 5, "velocidad": 8, "exp": 30})
+            variacion_vida = self.rng.randint(-5, 10)
+            vida = max(10, stats["vida"] + variacion_vida)
             enemy = Combatiente(
                 id=f"enemigo_{i}",
                 nombre=enum_id.capitalize(),
                 es_enemigo=True,
-                vida=30 + self.rng.randint(0, 20),
-                vida_max=50,
-                ataque_fisico=8 + self.rng.randint(0, 5),
-                defensa_fisica=5 + self.rng.randint(0, 5),
-                velocidad=5 + self.rng.randint(0, 10),
+                vida=vida,
+                vida_max=vida,
+                ataque_fisico=stats["ataque"] + self.rng.randint(-1, 2),
+                defensa_fisica=stats["defensa"] + self.rng.randint(-1, 1),
+                ataque_magico=stats["ataque"] // 2,
+                defensa_magica=stats["defensa"] // 2,
+                velocidad=stats["velocidad"] + self.rng.randint(-2, 2),
             )
             self.combate_actual.combatientes[enemy.id] = enemy
 

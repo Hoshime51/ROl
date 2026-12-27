@@ -600,11 +600,20 @@ async function createSpell() {
 
 // ═══ Combate ═══
 
-function showCombatSetup() {
-    const enemigos = prompt("¿Qué enemigos enfrentas? (separados por coma, ej: lobo,lobo,bandido)", "lobo");
-    if (!enemigos) return;
-    const lista = enemigos.split(",").map(e => e.trim()).filter(e => e);
-    startCombat(lista);
+async function showCombatSetup() {
+    // El backend sortea los enemigos según la zona actual
+    const data = await api("/action/combatir", { method: "POST", body: {} });
+    if (data.resultado) {
+        const esZonaSegura = data.resultado.includes("zona segura");
+        addNarrative(data.resultado, esZonaSegura ? "system" : "combat");
+        if (esZonaSegura) return;
+    }
+    if (data.state) {
+        gameState = data.state;
+        updateCharacterPanel(data.state.character);
+    }
+    document.getElementById("combat-modal").classList.remove("hidden");
+    updateCombatUI();
 }
 
 async function startCombat(enemigos) {
