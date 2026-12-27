@@ -339,6 +339,24 @@ h1, h2, h3, h4 {
     font-size: 0.9rem;
 }
 
+.affinities-preview {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px 0;
+}
+.affinity-badge {
+    background: var(--bg-panel-light);
+    border: 1px solid var(--purple);
+    border-radius: 16px;
+    padding: 6px 14px;
+    font-size: 0.85rem;
+    color: var(--text);
+}
+.affinity-badge strong {
+    color: var(--gold-bright);
+}
+
 .form-actions {
     display: flex;
     justify-content: space-between;

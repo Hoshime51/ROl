@@ -183,6 +183,34 @@ def api_create_character():
     return jsonify({"mensaje": msg, "state": state_to_json()})
 
 
+@app.route("/api/classes")
+def api_classes():
+    """Lista de clases disponibles con sus modificadores."""
+    from character.classes import listar_clases
+    return jsonify([c.to_dict() for c in listar_clases()])
+
+
+@app.route("/api/preview_character", methods=["POST"])
+def api_preview_character():
+    """Preview de atributos y afinidades para una combinación raza+clase."""
+    from character.classes import calcular_atributos, calcular_afinidades
+    from character.attributes import NOMBRES_ATRIBUTOS
+    data = request.json or {}
+    raza_id = data.get("raza_id", "humano")
+    clase_id = data.get("clase_id", "aventurero")
+
+    attrs = calcular_atributos(raza_id, clase_id)
+    afinidades = calcular_afinidades(raza_id, clase_id)
+
+    return jsonify({
+        "atributos": {
+            a: {"valor": v, "nombre": NOMBRES_ATRIBUTOS.get(a, a)}
+            for a, v in attrs.items()
+        },
+        "afinidades": afinidades,
+    })
+
+
 @app.route("/api/races")
 def api_races():
     """Lista de razas disponibles."""

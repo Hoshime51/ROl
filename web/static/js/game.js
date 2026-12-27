@@ -114,80 +114,94 @@ function loadCreationScreen() {
                 <div class="race-traits">${pros}${cons}</div>
             `;
             card.onclick = () => {
-                document.querySelectorAll(".race-card").forEach(c => c.classList.remove("selected"));
+                document.querySelectorAll("#races-list .race-card").forEach(c => c.classList.remove("selected"));
                 card.classList.add("selected");
                 document.getElementById("char-raza").value = raza.id;
+                updateAttributePreview();
             };
             container.appendChild(card);
         });
     });
 
-    // Atributos
-    renderAttributes();
-
-    // Afinidades
-    const affinitiesContainer = document.getElementById("affinities-list");
-    affinitiesContainer.innerHTML = "";
-    ["fuego", "agua", "aire", "tierra", "luz", "sombra"].forEach(elem => {
-        const div = document.createElement("div");
-        div.className = "affinity-item";
-        div.innerHTML = `
-            <label>${elem.charAt(0).toUpperCase() + elem.slice(1)}</label>
-            <select id="aff-${elem}">
-                <option value="0">0</option>
-                <option value="1">1</option>
-                <option value="2">2</option>
-                <option value="3">3</option>
-            </select>
-        `;
-        affinitiesContainer.appendChild(div);
+    // Cargar clases
+    api("/classes").then(clases => {
+        const container = document.getElementById("classes-list");
+        container.innerHTML = "";
+        clases.forEach(clase => {
+            const card = document.createElement("div");
+            card.className = `race-card ${clase.id === "aventurero" ? "selected" : ""}`;
+            card.dataset.claseId = clase.id;
+            const pros = clase.ventajas.map(v => `<div class="pro">+ ${v}</div>`).join("");
+            const cons = clase.desventajas.map(d => `<div class="con">- ${d}</div>`).join("");
+            card.innerHTML = `
+                <h4>${clase.nombre}</h4>
+                <p>${clase.descripcion}</p>
+                <div class="race-traits">${pros}${cons}</div>
+            `;
+            card.onclick = () => {
+                document.querySelectorAll("#classes-list .race-card").forEach(c => c.classList.remove("selected"));
+                card.classList.add("selected");
+                document.getElementById("char-clase").value = clase.id;
+                updateAttributePreview();
+            };
+            container.appendChild(card);
+        });
+        // Preview inicial
+        updateAttributePreview();
     });
 
     // Form submit
     document.getElementById("character-form").onsubmit = submitCharacter;
 }
 
-function renderAttributes() {
-    const container = document.getElementById("attributes-list");
-    container.innerHTML = "";
-    const names = { FUE: "Fuerza", DES: "Destreza", CON: "Constitución", INT: "Inteligencia", SAB: "Sabiduría", CAR: "Carisma", LCK: "Suerte" };
-    Object.keys(currentAttributes).forEach(attr => {
+async function updateAttributePreview() {
+    const razaId = document.getElementById("char-raza").value;
+    const claseId = document.getElementById("char-clase").value;
+
+    const data = await api("/preview_character", {
+        method: "POST",
+        body: { raza_id: razaId, clase_id: claseId },
+    });
+
+    // Atributos
+    const attrsContainer = document.getElementById("attributes-preview");
+    attrsContainer.innerHTML = "";
+    Object.entries(data.atributos).forEach(([key, attr]) => {
         const div = document.createElement("div");
         div.className = "attr-item";
+        const mod = attr.valor - 10;
+        const modStr = mod >= 0 ? `+${mod}` : `${mod}`;
+        const modColor = mod > 0 ? "var(--green-bright)" : mod < 0 ? "var(--red-bright)" : "var(--text-dim)";
         div.innerHTML = `
-            <label>${names[attr]}</label>
-            <div class="attr-controls">
-                <button type="button" onclick="changeAttr('${attr}', -1)">−</button>
-                <span class="attr-value" id="attr-${attr}">${currentAttributes[attr]}</span>
-                <button type="button" onclick="changeAttr('${attr}', 1)">+</button>
+            <label>${attr.nombre}</label>
+            <div class="attr-controls" style="justify-content: center;">
+                <span class="attr-value">${attr.valor}</span>
+                <span style="color: ${modColor}; font-size: 0.8rem;">(${modStr})</span>
             </div>
         `;
-        container.appendChild(div);
+        attrsContainer.appendChild(div);
     });
-    updatePointsDisplay();
-}
 
-function changeAttr(attr, delta) {
-    const newVal = currentAttributes[attr] + delta;
-    if (newVal < 3 || newVal > 18) return;
-    if (delta > 0 && attributePoints <= 0) return;
-    currentAttributes[attr] = newVal;
-    attributePoints -= delta;
-    document.getElementById(`attr-${attr}`).textContent = newVal;
-    updatePointsDisplay();
-}
-
-function updatePointsDisplay() {
-    document.getElementById("points-remaining").textContent = `${attributePoints} puntos`;
+    // Afinidades
+    const affContainer = document.getElementById("affinities-preview");
+    affContainer.innerHTML = "";
+    const elementos = { fuego: "🔥", agua: "💧", aire: "💨", tierra: "🪨", luz: "✨", sombra: "🌑" };
+    const afEntries = Object.entries(data.afinidades).filter(([_, v]) => v > 0);
+    if (afEntries.length === 0) {
+        affContainer.innerHTML = '<p style="color: var(--text-dim); font-size: 0.85rem;">Sin afinidades mágicas</p>';
+    } else {
+        afEntries.forEach(([elem, nivel]) => {
+            const span = document.createElement("span");
+            span.className = "affinity-badge";
+            span.innerHTML = `${elementos[elem] || "✦"} ${elem.charAt(0).toUpperCase() + elem.slice(1)} <strong>·${nivel}</strong>`;
+            affContainer.appendChild(span);
+        });
+    }
 }
 
 function submitCharacter(e) {
     e.preventDefault();
-    const afinidades = {};
-    ["fuego", "agua", "aire", "tierra", "luz", "sombra"].forEach(elem => {
-        afinidades[elem] = parseInt(document.getElementById(`aff-${elem}`).value) || 0;
-    });
-
+    // Los atributos y afinidades se calculan en el servidor según raza + clase
     const datos = {
         nombre: document.getElementById("char-nombre").value,
         edad: parseInt(document.getElementById("char-edad").value) || 18,
@@ -198,8 +212,6 @@ function submitCharacter(e) {
         clase_social: document.getElementById("char-clase-social").value,
         clase_personaje: document.getElementById("char-clase").value,
         historia: document.getElementById("char-historia").value,
-        atributos: currentAttributes,
-        afinidades: afinidades,
     };
 
     api("/create_character", { method: "POST", body: datos }).then(data => {

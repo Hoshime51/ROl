@@ -182,10 +182,16 @@ class Game:
         char.clase_personaje = datos.get("clase_personaje", "aventurero")
         char.historia = datos.get("historia", "")
 
-        # Atributos
-        attrs_base = datos.get("atributos", {})
-        for attr in ATRIBUTOS:
-            char.atributos.base[attr] = attrs_base.get(attr, 10)
+        # Atributos: automáticos según raza + clase (o manuales si se proveen)
+        from character.classes import calcular_atributos, calcular_afinidades, obtener_clase
+        if datos.get("atributos"):
+            # Modo manual (legacy / avanzado)
+            attrs_base = datos["atributos"]
+            for attr in ATRIBUTOS:
+                char.atributos.base[attr] = attrs_base.get(attr, 10)
+        else:
+            # Modo automático: base 8 + racial + clase
+            char.atributos.base = calcular_atributos(char.raza_actual_id, char.clase_personaje)
 
         # Rasgos
         rasgos_ids = datos.get("rasgos", [])
@@ -194,8 +200,11 @@ class Game:
                 rasgo = Rasgo.from_dict(rasgo_data)
                 char.rasgos.agregar(rasgo, permitir_deficit=True)
 
-        # Afinidades mágicas
-        char.afinidades_magicas = datos.get("afinidades", {})
+        # Afinidades mágicas: automáticas según raza + clase (o manuales)
+        if datos.get("afinidades"):
+            char.afinidades_magicas = datos["afinidades"]
+        else:
+            char.afinidades_magicas = calcular_afinidades(char.raza_actual_id, char.clase_personaje)
 
         # Dinero inicial según clase social (provisional)
         dinero_inicial = {
@@ -206,10 +215,12 @@ class Game:
         }.get(char.clase_social, 200)
         char.dinero_efectivo = dinero_inicial
 
-        # Equipo inicial básico
+        # Equipo inicial según clase + básicos
+        clase = obtener_clase(char.clase_personaje)
         char.inventario = {"pan": 2, "antorcha": 1}
-        if char.clase_personaje in ("guerrero", "aventurero"):
-            char.inventario["espada_corta"] = 1
+        if clase:
+            for item_id, cantidad in clase.equipo_inicial.items():
+                char.inventario[item_id] = char.inventario.get(item_id, 0) + cantidad
 
         # Lugares conocidos por origen
         char.lugares_conocidos = ubicaciones_conocidas_por_origen(
@@ -217,11 +228,13 @@ class Game:
         )
         char.ubicacion_actual = "ciudad_valdeluz"
 
-        # Vida y maná según raza y atributos
+        # Vida y maná según raza, atributos y bonuses de clase
         raza = obtener_raza(char.raza_actual_id)
-        char.vida_max = 80 + char.atributos.efectivo("CON") * 2
+        bonus_vida = clase.bonus_vida if clase else 0
+        bonus_mana = clase.bonus_mana if clase else 0
+        char.vida_max = 80 + char.atributos.efectivo("CON") * 2 + bonus_vida
         char.vida = char.vida_max
-        char.mana_max = 30 + char.atributos.efectivo("INT") * 2 + char.atributos.efectivo("SAB")
+        char.mana_max = 30 + char.atributos.efectivo("INT") * 2 + char.atributos.efectivo("SAB") + bonus_mana
         char.mana = char.mana_max
 
         self.state.character = char.to_dict()
