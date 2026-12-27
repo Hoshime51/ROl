@@ -524,6 +524,90 @@ h1, h2, h3, h4 {
     font-style: italic;
 }
 
+/* ═══ Banner del lugar ═══ */
+.location-banner {
+    position: relative;
+    min-height: 140px;
+    border-bottom: 1px solid var(--border);
+    overflow: hidden;
+    display: flex;
+    align-items: flex-end;
+}
+.location-banner-bg {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, #1a1510 0%, #252017 50%, #1a1510 100%);
+    background-size: cover;
+    background-position: center;
+    transition: background 0.5s ease;
+}
+.location-banner-bg::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, transparent 0%, rgba(13, 10, 8, 0.85) 100%);
+}
+.location-banner-content {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 20px 24px;
+    width: 100%;
+}
+.location-icon {
+    font-size: 3rem;
+    filter: drop-shadow(0 2px 8px rgba(0,0,0,0.5));
+}
+.location-banner-content h2 {
+    font-size: 1.6rem;
+    margin-bottom: 4px;
+    text-shadow: 0 2px 8px rgba(0,0,0,0.8);
+}
+.location-banner-content span:not(.location-icon) {
+    font-size: 0.9rem;
+    color: var(--text-dim);
+    font-style: italic;
+    text-shadow: 0 1px 4px rgba(0,0,0,0.8);
+}
+
+/* ═══ Viaje rápido ═══ */
+.quick-travel {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 10px 16px;
+    background: var(--bg-panel-light);
+    border-bottom: 1px solid var(--border);
+}
+.quick-travel:empty {
+    display: none;
+}
+.quick-travel-label {
+    font-size: 0.75rem;
+    color: var(--text-dim);
+    align-self: center;
+    margin-right: 4px;
+    font-family: 'Cinzel', serif;
+}
+.quick-travel-btn {
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 5px 12px;
+    border-radius: 14px;
+    font-size: 0.8rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-family: 'Crimson Text', serif;
+}
+.quick-travel-btn:hover {
+    border-color: var(--gold);
+    color: var(--gold);
+    transform: translateY(-1px);
+}
+
 .narrative-log {
     flex: 1;
     overflow-y: auto;

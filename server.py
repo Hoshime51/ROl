@@ -396,9 +396,24 @@ def api_map():
                 "conexiones": ubic.conexiones,
                 "nivel_peligro": ubic.nivel_peligro,
                 "servicios": ubic.servicios,
+                "icono": ubic.icono,
             })
 
     actual = MAPA_INICIAL.get(char.ubicacion_actual)
+    # Conexiones directas con detalle (para viaje rápido)
+    conexiones_detalle = []
+    if actual:
+        for conn_id in actual.conexiones:
+            conn = MAPA_INICIAL.get(conn_id)
+            if conn and conn_id in char.lugares_conocidos:
+                conexiones_detalle.append({
+                    "id": conn.id,
+                    "nombre": conn.nombre,
+                    "icono": conn.icono,
+                    "nivel_peligro": conn.nivel_peligro,
+                    "zona_segura": conn.zona_segura,
+                })
+
     return jsonify({
         "ubicaciones": ubicaciones,
         "actual": {
@@ -410,7 +425,9 @@ def api_map():
             "zona_segura": actual.zona_segura if actual else False,
             "nivel_peligro": actual.nivel_peligro if actual else 0,
             "tiene_enemigos": len(actual.enemigos) > 0 if actual else False,
+            "icono": actual.icono if actual else "📍",
         } if actual else None,
+        "conexiones_directas": conexiones_detalle,
     })
 
 

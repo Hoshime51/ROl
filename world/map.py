@@ -67,6 +67,9 @@ class Ubicacion:
     # Servicios disponibles
     servicios: list = field(default_factory=list)  # ej: ["posada", "tienda", "banco", "gremio"]
 
+    # Icono para mostrar en la UI
+    icono: str = "📍"
+
     # Horario de comercios (hora apertura, hora cierre)
     horarios: dict = field(default_factory=dict)  # ej: {"tienda": {"abre": 8, "cierra": 18}}
 
@@ -81,6 +84,7 @@ class Ubicacion:
             "nivel_peligro": self.nivel_peligro, "enemigos": self.enemigos,
             "zona_segura": self.zona_segura,
             "servicios": self.servicios, "horarios": self.horarios,
+            "icono": self.icono,
         }
 
     @classmethod
@@ -102,6 +106,7 @@ MAPA_INICIAL = {
         tipo=TipoLocation.CONTINENTE,
         descripcion="El continente central, cuna de los reinos más antiguos.",
         descubierta=True,
+        icono="🗺️",
     ),
     # Reino
     "reino_valdeluz": Ubicacion(
@@ -112,6 +117,7 @@ MAPA_INICIAL = {
         padre_id="continente_aurelia",
         continente_id="continente_aurelia",
         descubierta=True,
+        icono="👑",
     ),
     # Ciudad principal
     "ciudad_valdeluz": Ubicacion(
@@ -130,11 +136,14 @@ MAPA_INICIAL = {
             "posada": {"abre": 0, "cierra": 24},
             "academia": {"abre": 7, "cierra": 20},
         },
-        interiores=["academia_valdeluz", "posada_ciervo", "tienda_general", "banco_valdeluz"],
-        conexiones=["ruta_bosque", "ruta_montana", "puerto_valdeluz", "camino_real"],
+        interiores=["academia_valdeluz", "posada_ciervo", "tienda_general", "banco_valdeluz",
+                    "plaza_central", "barrio_casas", "barrio_noble", "templo_luz",
+                    "castillo_valdeluz", "distrito_herreria", "granjas_valdeluz"],
+        conexiones=["ruta_bosque", "ruta_montana", "puerto_valdeluz", "camino_real", "plaza_central"],
         # En la ciudad solo podés pelear en duelos/entrenamiento con guardias
         enemigos=["guardia"],  # Duelo de entrenamiento, no a muerte
         zona_segura=True,
+        icono="🏙️",
     ),
     # Interiores de la ciudad
     "academia_valdeluz": Ubicacion(
@@ -149,6 +158,7 @@ MAPA_INICIAL = {
         interiores=["biblioteca_academia", "aula_academia", "observatorio_academia"],
         enemigos=[],
         zona_segura=True,
+        icono="🎓",
     ),
     "biblioteca_academia": Ubicacion(
         id="biblioteca_academia",
@@ -159,6 +169,7 @@ MAPA_INICIAL = {
         descubierta=False,
         enemigos=[],
         zona_segura=True,
+        icono="📚",
     ),
     "aula_academia": Ubicacion(
         id="aula_academia",
@@ -169,6 +180,7 @@ MAPA_INICIAL = {
         descubierta=False,
         enemigos=[],
         zona_segura=True,
+        icono="🖊️",
     ),
     "observatorio_academia": Ubicacion(
         id="observatorio_academia",
@@ -179,6 +191,7 @@ MAPA_INICIAL = {
         descubierta=False,
         enemigos=[],
         zona_segura=True,
+        icono="🔭",
     ),
     "posada_ciervo": Ubicacion(
         id="posada_ciervo",
@@ -190,6 +203,7 @@ MAPA_INICIAL = {
         servicios=["comida", "bebida", "habitacion", "baño"],
         enemigos=[],
         zona_segura=True,
+        icono="🛏️",
     ),
     "tienda_general": Ubicacion(
         id="tienda_general",
@@ -201,6 +215,7 @@ MAPA_INICIAL = {
         servicios=["comprar", "vender"],
         enemigos=[],
         zona_segura=True,
+        icono="🏪",
     ),
     "banco_valdeluz": Ubicacion(
         id="banco_valdeluz",
@@ -212,6 +227,7 @@ MAPA_INICIAL = {
         servicios=["depositar", "retirar", "prestamo"],
         enemigos=[],
         zona_segura=True,
+        icono="🏦",
     ),
     # Rutas
     "ruta_bosque": Ubicacion(
@@ -225,6 +241,7 @@ MAPA_INICIAL = {
         conexiones=["ciudad_valdeluz", "bosque_ancestral", "pantano_niebla", "ruinas_antiguas"],
         nivel_peligro=3,
         enemigos=["lobo", "bandido"],
+        icono="🌲",
     ),
     "ruta_montana": Ubicacion(
         id="ruta_montana",
@@ -237,6 +254,7 @@ MAPA_INICIAL = {
         conexiones=["ciudad_valdeluz", "montanas", "torre_mago"],
         nivel_peligro=5,
         enemigos=["troll", "lobo"],
+        icono="⛰️",
     ),
     "puerto_valdeluz": Ubicacion(
         id="puerto_valdeluz",
@@ -250,6 +268,7 @@ MAPA_INICIAL = {
         servicios=["barco", "tienda"],
         enemigos=[],
         zona_segura=True,
+        icono="⚓",
     ),
     # Lugares lejanos
     "bosque_ancestral": Ubicacion(
@@ -263,6 +282,7 @@ MAPA_INICIAL = {
         conexiones=["ruta_bosque"],
         nivel_peligro=4,
         enemigos=["espíritu_del_bosque", "lobo"],
+        icono="🌳",
     ),
     "montanas": Ubicacion(
         id="montanas",
@@ -275,6 +295,7 @@ MAPA_INICIAL = {
         conexiones=["ruta_montana"],
         nivel_peligro=6,
         enemigos=["troll", "harpía"],
+        icono="🏔️",
     ),
     "ruinas_antiguas": Ubicacion(
         id="ruinas_antiguas",
@@ -287,6 +308,7 @@ MAPA_INICIAL = {
         conexiones=["ruta_bosque"],
         nivel_peligro=7,
         enemigos=["esqueleto", "espectro"],
+        icono="🏚️",
     ),
     # Portal entre planos (ejemplo)
     "portal_espiritual": Ubicacion(
@@ -298,6 +320,108 @@ MAPA_INICIAL = {
         plano=Plano.FISICO,
         descubierta=False,
         conexiones=["plano_espiritual_entrada"],
+        icono="🌀",
+    ),
+    # --- Distritos de la ciudad de Valdeluz (todos conocidos desde el inicio) ---
+    "plaza_central": Ubicacion(
+        id="plaza_central",
+        nombre="Plaza Central",
+        tipo=TipoLocation.INTERIOR,
+        descripcion="El corazón de la ciudad. Fuente de mármol, puestos de flores y el pulso de Valdeluz.",
+        padre_id="ciudad_valdeluz",
+        reino_id="reino_valdeluz",
+        descubierta=True,
+        zona_segura=True,
+        enemigos=[],
+        nivel_peligro=0,
+        conexiones=["ciudad_valdeluz", "barrio_casas", "barrio_noble", "templo_luz", "castillo_valdeluz", "distrito_herreria", "academia_valdeluz", "posada_ciervo", "tienda_general", "banco_valdeluz"],
+        icono="⛲",
+    ),
+    "barrio_casas": Ubicacion(
+        id="barrio_casas",
+        nombre="Barrio de las Casas",
+        tipo=TipoLocation.INTERIOR,
+        descripcion="Calles de adoquines con casas de familias trabajadoras. Se oyen niños y perros.",
+        padre_id="ciudad_valdeluz",
+        reino_id="reino_valdeluz",
+        descubierta=True,
+        zona_segura=True,
+        enemigos=[],
+        nivel_peligro=0,
+        conexiones=["plaza_central", "distrito_herreria", "granjas_valdeluz"],
+        icono="🏘️",
+    ),
+    "barrio_noble": Ubicacion(
+        id="barrio_noble",
+        nombre="Barrio Noble",
+        tipo=TipoLocation.INTERIOR,
+        descripcion="Mansiones de piedra clara, jardines cuidados y sirvientes uniformados. Otro mundo.",
+        padre_id="ciudad_valdeluz",
+        reino_id="reino_valdeluz",
+        descubierta=True,
+        zona_segura=True,
+        enemigos=[],
+        nivel_peligro=0,
+        conexiones=["plaza_central", "castillo_valdeluz"],
+        icono="🏛️",
+    ),
+    "templo_luz": Ubicacion(
+        id="templo_luz",
+        nombre="Templo de la Luz",
+        tipo=TipoLocation.INTERIOR,
+        descripcion="Templo de mármol blanco dedicado a la Luz. La Hermana Alma atiende a los necesitados.",
+        padre_id="ciudad_valdeluz",
+        reino_id="reino_valdeluz",
+        descubierta=True,
+        zona_segura=True,
+        enemigos=[],
+        nivel_peligro=0,
+        servicios=["curacion", "bendicion"],
+        conexiones=["plaza_central", "barrio_casas"],
+        icono="⛪",
+    ),
+    "castillo_valdeluz": Ubicacion(
+        id="castillo_valdeluz",
+        nombre="Castillo Real",
+        tipo=TipoLocation.INTERIOR,
+        descripcion="La sede del poder del reino. Torres altas, banners dorados y guardias en cada puerta.",
+        padre_id="ciudad_valdeluz",
+        reino_id="reino_valdeluz",
+        descubierta=True,
+        zona_segura=True,
+        enemigos=["guardia"],
+        nivel_peligro=1,
+        conexiones=["plaza_central", "barrio_noble"],
+        icono="🏰",
+    ),
+    "distrito_herreria": Ubicacion(
+        id="distrito_herreria",
+        nombre="Distrito de la Herrería",
+        tipo=TipoLocation.INTERIOR,
+        descripcion="El barrio del metal y el fuego. Yunque, carbón y el olor a hierro caliente.",
+        padre_id="ciudad_valdeluz",
+        reino_id="reino_valdeluz",
+        descubierta=True,
+        zona_segura=True,
+        enemigos=[],
+        nivel_peligro=0,
+        servicios=["comprar", "vender", "forja"],
+        conexiones=["plaza_central", "barrio_casas", "tienda_general"],
+        icono="🔨",
+    ),
+    "granjas_valdeluz": Ubicacion(
+        id="granjas_valdeluz",
+        nombre="Granjas de Valdeluz",
+        tipo=TipoLocation.INTERIOR,
+        descripcion="Campos de cultivo en las afueras. Trigo, hortalizas y animales de granja.",
+        padre_id="ciudad_valdeluz",
+        reino_id="reino_valdeluz",
+        descubierta=True,
+        zona_segura=False,
+        enemigos=["lobo"],
+        nivel_peligro=2,
+        conexiones=["barrio_casas", "camino_real"],
+        icono="🌾",
     ),
     # --- Nuevas zonas ---
     "pantano_niebla": Ubicacion(
@@ -311,6 +435,7 @@ MAPA_INICIAL = {
         conexiones=["ruta_bosque"],
         nivel_peligro=6,
         enemigos=["espectro", "lobo", "espíritu_del_bosque"],
+        icono="🌫️",
     ),
     "cueva_ecos": Ubicacion(
         id="cueva_ecos",
@@ -322,6 +447,7 @@ MAPA_INICIAL = {
         conexiones=["montanas"],
         nivel_peligro=8,
         enemigos=["troll", "esqueleto"],
+        icono="🕳️",
     ),
     "torre_mago": Ubicacion(
         id="torre_mago",
@@ -334,6 +460,7 @@ MAPA_INICIAL = {
         conexiones=["ruta_montana"],
         nivel_peligro=9,
         enemigos=["espectro", "esqueleto", "troll"],
+        icono="🗼",
     ),
     "aldea_pescadora": Ubicacion(
         id="aldea_pescadora",
@@ -348,6 +475,7 @@ MAPA_INICIAL = {
         zona_segura=True,
         enemigos=[],
         nivel_peligro=1,
+        icono="🎣",
     ),
     "camino_real": Ubicacion(
         id="camino_real",
@@ -360,6 +488,7 @@ MAPA_INICIAL = {
         conexiones=["ciudad_valdeluz", "aldea_pescadora"],
         nivel_peligro=3,
         enemigos=["bandido", "lobo"],
+        icono="🛤️",
     ),
     # Entrada al plano espiritual
     "plano_espiritual_entrada": Ubicacion(
@@ -369,7 +498,8 @@ MAPA_INICIAL = {
         descripcion="La entrada al plano espiritual. El aire aquí­ se siente distinto.",
         plano=Plano.ESPIRITUAL,
         descubierta=False,
-        conexiones=["portal_espiritual"],  # Siempre hay forma de volver
+        conexiones=["portal_espiritual"],  # Siempre hay forma de volver,
+        icono="👁️",
     ),
 }
 
@@ -424,7 +554,12 @@ def ubicaciones_conocidas_por_origen(raza_id: str, historia: str,
 
     Basado en origen, educación y experiencia (no en lo recorrido en partida).
     """
-    conocidas = ["ciudad_valdeluz"]  # Todos conocen la capital
+    # Todos conocen la capital y sus distritos principales
+    conocidas = [
+        "ciudad_valdeluz", "plaza_central", "barrio_casas", "barrio_noble",
+        "templo_luz", "castillo_valdeluz", "distrito_herreria", "granjas_valdeluz",
+        "posada_ciervo", "tienda_general", "banco_valdeluz", "camino_real",
+    ]
 
     if raza_id == "elfo":
         conocidas.append("bosque_ancestral")

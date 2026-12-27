@@ -294,8 +294,43 @@ function updateLocation(char) {
         if (data.actual) {
             document.getElementById("location-name").textContent = data.actual.nombre;
             document.getElementById("location-desc").textContent = data.actual.descripcion;
+            document.getElementById("location-icon").textContent = data.actual.icono || "📍";
+
+            // Imagen de fondo del lugar (si existe en static/img/locations/{id}.jpg)
+            const bg = document.getElementById("location-banner-bg");
+            const imgUrl = `/static/img/locations/${data.actual.id}.jpg`;
+            const img = new Image();
+            img.onload = () => { bg.style.backgroundImage = `url(${imgUrl})`; };
+            img.onerror = () => { bg.style.backgroundImage = ""; };
+            img.src = imgUrl;
+        }
+
+        // Viaje rápido a conexiones directas
+        const qt = document.getElementById("quick-travel");
+        qt.innerHTML = "";
+        if (data.conexiones_directas && data.conexiones_directas.length > 0) {
+            const label = document.createElement("span");
+            label.className = "quick-travel-label";
+            label.textContent = "Ir a:";
+            qt.appendChild(label);
+            data.conexiones_directas.forEach(conn => {
+                const btn = document.createElement("button");
+                btn.className = "quick-travel-btn";
+                const danger = conn.nivel_peligro >= 5 ? " ⚠️" : "";
+                btn.textContent = `${conn.icono} ${conn.nombre}${danger}`;
+                btn.title = conn.zona_segura ? "Zona segura" : `Peligro ${conn.nivel_peligro}`;
+                btn.onclick = () => quickTravel(conn.id);
+                qt.appendChild(btn);
+            });
         }
     });
+}
+
+async function quickTravel(destino) {
+    await doAction("viajar", { destino, medio: "a_pie" });
+    updateLocation(gameState?.character);
+    updateMapList();
+    updateNpcsList();
 }
 
 // ═══ Acciones ═══
@@ -449,7 +484,7 @@ async function updateMapList() {
         const danger = ubic.nivel_peligro > 3
             ? `<span class="map-danger">⚠ Peligro ${ubic.nivel_peligro}</span>` : "";
         div.innerHTML = `
-            <h4>${ubic.nombre} ${ubic.es_actual ? "📍" : ""}</h4>
+            <h4>${ubic.icono || "📍"} ${ubic.nombre} ${ubic.es_actual ? "📍" : ""}</h4>
             <span class="map-type">${ubic.tipo}</span>
             <p>${ubic.descripcion}</p>
             ${danger}
