@@ -296,12 +296,27 @@ function updateLocation(char) {
             document.getElementById("location-desc").textContent = data.actual.descripcion;
             document.getElementById("location-icon").textContent = data.actual.icono || "📍";
 
-            // Imagen de fondo del lugar (si existe en static/img/locations/{id}.jpg)
-            const bg = document.getElementById("location-banner-bg");
+            // Fondo de la escena: imagen real si existe, si no atmósfera por tipo de zona
+            const bg = document.getElementById("scene-bg");
             const imgUrl = `/static/img/locations/${data.actual.id}.jpg`;
             const img = new Image();
-            img.onload = () => { bg.style.backgroundImage = `url(${imgUrl})`; };
-            img.onerror = () => { bg.style.backgroundImage = ""; };
+            img.onload = () => {
+                bg.style.backgroundImage = `url(${imgUrl})`;
+                bg.className = "scene-bg";
+            };
+            img.onerror = () => {
+                bg.style.backgroundImage = "";
+                // Clase de atmósfera según la zona
+                let zonaClass = "zona-interior";
+                const id = data.actual.id;
+                const peligro = data.actual.nivel_peligro || 0;
+                if (peligro >= 5) zonaClass = "zona-peligrosa";
+                else if (id.includes("bosque") || id.includes("pantano") || id.includes("granjas")) zonaClass = "zona-bosque";
+                else if (id.includes("montana") || id.includes("cueva") || id.includes("torre")) zonaClass = "zona-montana";
+                else if (id.includes("ruina")) zonaClass = "zona-ruina";
+                else if (id.includes("ciudad") || id.includes("plaza") || id.includes("barrio") || id.includes("castillo") || id.includes("templo")) zonaClass = "zona-ciudad";
+                bg.className = `scene-bg ${zonaClass}`;
+            };
             img.src = imgUrl;
         }
 
@@ -326,6 +341,76 @@ function updateLocation(char) {
     });
 }
 
+// ═══ Modal de eventos con opciones ═══
+
+function showEventModal(titulo, texto, opciones = [], icono = "⚡") {
+    document.getElementById("event-icon").textContent = icono;
+    document.getElementById("event-title").textContent = titulo;
+    document.getElementById("event-text").textContent = texto;
+
+    const container = document.getElementById("event-options");
+    container.innerHTML = "";
+
+    if (opciones.length === 0) {
+        // Sin opciones: solo botón de continuar
+        opciones = [{ texto: "Continuar", icono: "▶️", accion: () => closeEventModal() }];
+    }
+
+    opciones.forEach(op => {
+        const btn = document.createElement("button");
+        btn.className = `event-option-btn ${op.clase || ""}`;
+        btn.innerHTML = `
+            <span class="option-icon">${op.icono || "▸"}</span>
+            <span>${op.texto}${op.hint ? `<span class="option-hint">${op.hint}</span>` : ""}</span>
+        `;
+        btn.onclick = () => {
+            if (op.accion) {
+                op.accion();
+            } else {
+                closeEventModal();
+            }
+        };
+        container.appendChild(btn);
+    });
+
+    document.getElementById("event-modal").classList.remove("hidden");
+}
+
+function closeEventModal() {
+    document.getElementById("event-modal").classList.add("hidden");
+}
+
+// ═══ Personajes en la escena ═══
+
+function showCharactersInScene(personajes) {
+    const container = document.getElementById("scene-characters");
+    container.innerHTML = "";
+    personajes.forEach(p => {
+        const div = document.createElement("div");
+        div.className = "scene-character";
+        div.innerHTML = `
+            <div class="char-sprite">${p.sprite || "🧑"}</div>
+            <div class="char-name">${p.nombre}</div>
+        `;
+        container.appendChild(div);
+    });
+}
+
+function clearSceneCharacters() {
+    document.getElementById("scene-characters").innerHTML = "";
+}
+
+// ═══ Log colapsable ═══
+
+function toggleLog() {
+    const log = document.getElementById("narrative-log");
+    const header = document.querySelector(".log-header");
+    log.classList.toggle("collapsed");
+    header.classList.toggle("collapsed");
+    document.getElementById("log-toggle-icon").textContent =
+        log.classList.contains("collapsed") ? "▶" : "▼";
+}
+
 async function quickTravel(destino) {
     await doAction("viajar", { destino, medio: "a_pie" });
     updateLocation(gameState?.character);
@@ -347,6 +432,32 @@ async function doAction(accion, params = {}) {
             : data.resultado.includes("🎲") ? "dice"
             : "";
         addNarrative(data.resultado, type);
+
+        // Detectar interrupciones de viaje → mostrar como evento con opciones
+        if (data.resultado.includes("Interrupción") || data.resultado.includes("emboscada")) {
+            mostrarEventoViaje(data.resultado);
+        }
+        // Detectar descubrimientos → evento
+        else if (data.resultado.includes("Descubriste")) {
+            const match = data.resultado.match(/Descubriste:?\s*([^!\n]+)/);
+            if (match) {
+                showEventModal(
+                    "¡Nuevo lugar descubierto!",
+                    data.resultado,
+                    [{ texto: "Continuar explorando", icono: "🧭", clase: "primary" }],
+                    "🗺️"
+                );
+            }
+        }
+        // Detectar zona segura al intentar combatir
+        else if (data.resultado.includes("zona segura")) {
+            showEventModal(
+                "Zona segura",
+                data.resultado,
+                [{ texto: "Entendido", icono: "🕊️", clase: "primary" }],
+                "🕊️"
+            );
+        }
     }
     if (data.state) {
         gameState = data.state;
@@ -355,6 +466,7 @@ async function doAction(accion, params = {}) {
         updateNpcsList();
         updateMapList();
         updateInventoryList();
+        updateLocation(data.state.character);
     }
     if (data.muerte) {
         showDeathScreen(data.muerte);
@@ -362,6 +474,43 @@ async function doAction(accion, params = {}) {
     }
     if (data.state) {
         checkLevelUp();
+    }
+}
+
+function mostrarEventoViaje(resultado) {
+    // Extraer las opciones del texto del resultado
+    const opcionesMatch = resultado.match(/Opciones:\s*(.+)/);
+    let opciones = [];
+    if (opcionesMatch) {
+        const lista = opcionesMatch[1].split(",").map(s => s.trim());
+        const iconos = { "Luchar": "⚔️", "Intentar huir": "🏃", "Negociar": "🤝", "Hablar": "💬", "Seguir de largo": "🚶", "Esperar": "⏳", "Buscar refugio": "⛺", "Continuar bajo la lluvia": "🌧️" };
+        opciones = lista.map(op => ({
+            texto: op,
+            icono: iconos[op] || "▸",
+            clase: op === "Luchar" ? "danger" : op === "Negociar" || op === "Hablar" ? "primary" : "",
+            accion: () => {
+                closeEventModal();
+                resolverEventoViaje(op);
+            },
+        }));
+    }
+    const texto = resultado.replace(/Opciones:.*/s, "").replace(/📅.*/s, "").trim();
+    showEventModal("⚠️ ¡Interrupción en el viaje!", texto, opciones, "⚠️");
+}
+
+async function resolverEventoViaje(opcion) {
+    const data = await api("/action/resolver_evento", {
+        method: "POST",
+        body: { opcion },
+    });
+    if (data.resultado) {
+        addNarrative(data.resultado, "system");
+    }
+    if (data.state) {
+        gameState = data.state;
+        updateCharacterPanel(data.state.character);
+        updateClock(data.state.clock);
+        updateLocation(data.state.character);
     }
 }
 
@@ -437,11 +586,19 @@ function openDialogue(npc) {
     document.getElementById("dialogue-input").value = "";
     document.getElementById("dialogue-modal").classList.remove("hidden");
     document.getElementById("dialogue-input").focus();
+
+    // Mostrar al NPC en la escena de fondo
+    const sprites = { iria: "🧙‍♀️", panadera: "👩‍🍳", herrero: "🧔", capitan: "🛡️", curandera: "👩‍⚕️", comerciante: "🧳", exploradora: "🏹" };
+    showCharactersInScene([
+        { nombre: gameState?.character?.nombre || "Vos", sprite: "🧑‍🎤" },
+        { nombre: npc.nombre, sprite: sprites[npc.id] || "🧑" },
+    ]);
 }
 
 function closeDialogue() {
     document.getElementById("dialogue-modal").classList.add("hidden");
     currentDialogueNpc = null;
+    clearSceneCharacters();
 }
 
 async function sendDialogue() {
@@ -692,7 +849,15 @@ async function showCombatSetup() {
     if (data.resultado) {
         const esZonaSegura = data.resultado.includes("zona segura");
         addNarrative(data.resultado, esZonaSegura ? "system" : "combat");
-        if (esZonaSegura) return;
+        if (esZonaSegura) {
+            showEventModal(
+                "🕊️ Zona segura",
+                data.resultado,
+                [{ texto: "Entendido", icono: "🕊️", clase: "primary" }],
+                "🕊️"
+            );
+            return;
+        }
     }
     if (data.state) {
         gameState = data.state;
@@ -700,6 +865,7 @@ async function showCombatSetup() {
     }
     document.getElementById("combat-modal").classList.remove("hidden");
     updateCombatUI();
+    updateSceneCombat();
 }
 
 async function startCombat(enemigos) {
@@ -709,6 +875,28 @@ async function startCombat(enemigos) {
     }
     document.getElementById("combat-modal").classList.remove("hidden");
     updateCombatUI();
+    updateSceneCombat();
+}
+
+async function updateSceneCombat() {
+    const data = await api("/combat");
+    if (!data.en_combate) {
+        clearSceneCharacters();
+        return;
+    }
+    const spritesEnemigos = {
+        "Lobo": "🐺", "Bandido": "🗡️", "Guardia": "🛡️", "Troll": "👹",
+        "Harpía": "🦅", "Esqueleto": "💀", "Espectro": "👻", "Espíritu_del_bosque": "🌿",
+    };
+    const personajes = data.combatientes
+        .filter(c => c.vivo)
+        .map(c => ({
+            nombre: c.nombre,
+            sprite: c.es_protagonista ? "🧑‍🎤"
+                : c.es_enemigo ? (spritesEnemigos[c.nombre] || "👹")
+                : "🧝",
+        }));
+    showCharactersInScene(personajes);
 }
 
 async function updateCombatUI() {
@@ -794,9 +982,11 @@ async function updateCombatUI() {
         btn.textContent = "Continuar";
         btn.onclick = () => {
             document.getElementById("combat-modal").classList.add("hidden");
+            clearSceneCharacters();
             refreshState();
         };
         actionsContainer.appendChild(btn);
+        clearSceneCharacters();
     } else {
         actionsContainer.innerHTML = '<p style="color: var(--text-dim);">Turno del enemigo...</p>';
         // Auto-procesar turno enemigo después de un momento
@@ -817,9 +1007,12 @@ async function combatAttack(objetivoId) {
     if (data.muerte) {
         addNarrative(data.muerte, "error");
         document.getElementById("combat-modal").classList.add("hidden");
+        clearSceneCharacters();
+        showDeathScreen(data.muerte);
         return;
     }
     updateCombatUI();
+    updateSceneCombat();
 }
 
 async function combatAction(accion, params = {}) {
@@ -845,10 +1038,12 @@ async function combatAction(accion, params = {}) {
     const combatCheck = await api("/combat");
     if (!combatCheck.en_combate) {
         document.getElementById("combat-modal").classList.add("hidden");
+        clearSceneCharacters();
         refreshState();
         return;
     }
     updateCombatUI();
+    updateSceneCombat();
 }
 
 async function showCombatMagic(enemigos) {
@@ -925,9 +1120,12 @@ async function processEnemyTurn() {
     if (data.muerte) {
         addNarrative(data.muerte, "error");
         document.getElementById("combat-modal").classList.add("hidden");
+        clearSceneCharacters();
+        showDeathScreen(data.muerte);
         return;
     }
     updateCombatUI();
+    updateSceneCombat();
 }
 
 // ═══ Despertar ═══

@@ -146,12 +146,16 @@
                 </div>
             </aside>
 
-            <!-- Panel central: narrativa y acciones -->
+            <!-- Panel central: escena visual + log -->
             <main class="panel main-panel">
-                <div class="location-banner" id="location-banner">
-                    <div class="location-banner-bg" id="location-banner-bg"></div>
-                    <div class="location-banner-content">
-                        <span class="location-icon" id="location-icon">📍</span>
+                <!-- Escena: imagen del lugar + personajes (diálogos/combate) -->
+                <div class="scene-area" id="scene-area">
+                    <div class="scene-bg" id="scene-bg"></div>
+                    <div class="scene-characters" id="scene-characters">
+                        <!-- Los personajes aparecen acá en diálogos/combate -->
+                    </div>
+                    <div class="scene-location-info">
+                        <span class="scene-icon" id="location-icon">📍</span>
                         <div>
                             <h2 id="location-name">—</h2>
                             <span id="location-desc">—</span>
@@ -163,12 +167,13 @@
                     <!-- Botones de viaje rápido a lugares conectados -->
                 </div>
 
-                <div id="narrative-log" class="narrative-log">
-                    <p class="narrative-entry">Bienvenido a Valdeluz. Tu historia comienza aquí­...</p>
+                <!-- Log compacto de actividad reciente -->
+                <div class="log-header" onclick="toggleLog()">
+                    <span>📜 Registro de actividad</span>
+                    <span id="log-toggle-icon">▼</span>
                 </div>
-
-                <div id="action-area" class="action-area">
-                    <!-- Las acciones se cargan dinámicamente -->
+                <div id="narrative-log" class="narrative-log collapsed">
+                    <p class="narrative-entry">Bienvenido a Valdeluz. Tu historia comienza aquí­...</p>
                 </div>
             </main>
 
@@ -290,6 +295,20 @@
             <h2>✨ El Despertar ✨</h2>
             <p class="awakening-subtitle">Elige una de las cinco cartas:</p>
             <div id="awakening-cards" class="awakening-cards"></div>
+        </div>
+    </div>
+
+    <!-- Modal de evento con opciones -->
+    <div id="event-modal" class="modal-overlay hidden">
+        <div class="event-container">
+            <div class="event-header">
+                <span class="event-icon" id="event-icon">⚡</span>
+                <h2 id="event-title">Evento</h2>
+            </div>
+            <div id="event-text" class="event-text"></div>
+            <div id="event-options" class="event-options">
+                <!-- Botones de opciones se generan dinámicamente -->
+            </div>
         </div>
     </div>
 

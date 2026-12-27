@@ -1344,6 +1344,72 @@ class Game:
         self._guardar("combate_turno_enemigo", {}, {"resultado": msg[:200]})
         return msg
 
+    def accion_resolver_evento(self, opcion: str) -> str:
+        """Resuelve la decisión pendiente de una interrupción de viaje."""
+        from world.travel import Viaje, resolver_interrupcion
+
+        if not self.state or not self.state.viaje_en_curso:
+            return "No hay ningún evento pendiente."
+
+        viaje = Viaje.from_dict(self.state.viaje_en_curso)
+        resultado = resolver_interrupcion(viaje, opcion)
+
+        char = self._get_char()
+        msg = resultado.get("mensaje", f"Decidiste: {opcion}.")
+
+        # Procesar la opción según el tipo de evento
+        evento = resultado.get("evento_resuelto", {})
+        tipo = evento.get("tipo", "")
+
+        if tipo == "emboscada" and opcion == "Luchar":
+            # Las emboscadas en caminos son bandidos o criaturas de la ruta
+            enemigos = self.rng.choice([
+                ["bandido"],
+                ["bandido", "bandido"],
+                ["lobo", "lobo"],
+                ["bandido", "lobo"],
+            ])
+            self.state.viaje_en_curso = None
+            combate_msg = self.accion_combatir(enemigos)
+            msg += f"\n\n{combate_msg}"
+        elif tipo == "emboscada" and opcion == "Intentar huir":
+            from rules.dice import tirada_con_rasgos
+            tirada = tirada_con_rasgos(char, "huir", "DES", 12, "Huir de la emboscada", rng=self.rng)
+            msg += f"\n{tirada.desglose_str()}"
+            if tirada.exito:
+                msg += "\n🏃 ¡Logras escapar! El viaje continúa."
+                self.state.viaje_en_curso = viaje.to_dict()
+            else:
+                msg += "\n❌ Te atrapan. ¡No queda otra que luchar!"
+                self.state.viaje_en_curso = None
+                combate_msg = self.accion_combatir(["bandido", "bandido"])
+                msg += f"\n\n{combate_msg}"
+        elif tipo == "emboscada" and opcion == "Negociar":
+            from rules.dice import tirada_con_rasgos
+            tirada = tirada_con_rasgos(char, "negociacion", "CAR", 14, "Negociar con los bandidos", rng=self.rng)
+            msg += f"\n{tirada.desglose_str()}"
+            if tirada.exito:
+                costo = self.rng.randint(20, 80)
+                if char.dinero_efectivo >= costo:
+                    char.dinero_efectivo -= costo
+                    msg += f"\n🤝 Pagas {costo} cobres y te dejan pasar."
+                else:
+                    msg += "\n🤝 Te dejan pasar gratis, esta vez."
+                self._sync_char(char)
+                self.state.viaje_en_curso = viaje.to_dict()
+            else:
+                msg += "\n❌ La negociación falla. ¡Atacan!"
+                self.state.viaje_en_curso = None
+                combate_msg = self.accion_combatir(["bandido"])
+                msg += f"\n\n{combate_msg}"
+        else:
+            # Otras opciones: el viaje continúa
+            self.state.viaje_en_curso = viaje.to_dict()
+            msg += "\n🚶 El viaje continúa."
+
+        self._guardar("resolver_evento", {"opcion": opcion}, {"tipo": tipo})
+        return msg
+
     def accion_reclutar(self, npc_id: str) -> str:
         """Intenta reclutar un NPC como compañero.
 

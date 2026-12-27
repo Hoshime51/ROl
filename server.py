@@ -313,6 +313,8 @@ def api_action(accion):
         resultado = game.accion_despedir(data.get("npc_id", ""))
     elif accion == "companeros":
         resultado = game.accion_companeros()
+    elif accion == "resolver_evento":
+        resultado = game.accion_resolver_evento(data.get("opcion", ""))
     elif accion == "guardar":
         game._guardar("manual_web", {}, {})
         resultado = "✅ Partida guardada."

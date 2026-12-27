@@ -507,6 +507,7 @@ h1, h2, h3, h4 {
     display: flex;
     flex-direction: column;
     padding: 0;
+    overflow: hidden;
 }
 
 .location-header {
@@ -524,52 +525,131 @@ h1, h2, h3, h4 {
     font-style: italic;
 }
 
-/* ═══ Banner del lugar ═══ */
-.location-banner {
+/* ═══ Escena visual (imagen del lugar + personajes) ═══ */
+.scene-area {
     position: relative;
-    min-height: 140px;
-    border-bottom: 1px solid var(--border);
+    flex: 1;
+    min-height: 320px;
     overflow: hidden;
     display: flex;
     align-items: flex-end;
+    border-bottom: 1px solid var(--border);
 }
-.location-banner-bg {
+.scene-bg {
     position: absolute;
     inset: 0;
-    background: linear-gradient(135deg, #1a1510 0%, #252017 50%, #1a1510 100%);
+    background: linear-gradient(160deg, #1a1510 0%, #2a2018 40%, #1a1510 100%);
     background-size: cover;
     background-position: center;
-    transition: background 0.5s ease;
+    transition: background 0.6s ease;
 }
-.location-banner-bg::after {
+.scene-bg::after {
     content: '';
     position: absolute;
     inset: 0;
-    background: linear-gradient(180deg, transparent 0%, rgba(13, 10, 8, 0.85) 100%);
+    background: linear-gradient(180deg, rgba(13,10,8,0.1) 0%, transparent 30%, rgba(13,10,8,0.9) 100%);
 }
-.location-banner-content {
+/* Variantes de atmósfera según tipo de zona */
+.scene-bg.zona-ciudad { background: linear-gradient(160deg, #1a1a2e 0%, #2d2a3e 40%, #1a1510 100%); }
+.scene-bg.zona-bosque { background: linear-gradient(160deg, #0f1a0f 0%, #1a2e1a 40%, #0f1a0f 100%); }
+.scene-bg.zona-montana { background: linear-gradient(160deg, #1a1a24 0%, #2a2a3a 40%, #14141e 100%); }
+.scene-bg.zona-ruina { background: linear-gradient(160deg, #1a120e 0%, #2a1e16 40%, #140e0a 100%); }
+.scene-bg.zona-interior { background: linear-gradient(160deg, #1e1810 0%, #2e2418 40%, #1a140c 100%); }
+.scene-bg.zona-peligrosa { background: linear-gradient(160deg, #1e0f0f 0%, #2e1a1a 40%, #140a0a 100%); }
+
+.scene-characters {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 40px;
+    z-index: 2;
+    pointer-events: none;
+}
+.scene-character {
+    text-align: center;
+    pointer-events: auto;
+}
+.scene-character .char-sprite {
+    font-size: 5rem;
+    filter: drop-shadow(0 4px 12px rgba(0,0,0,0.6));
+    animation: charAppear 0.4s ease;
+}
+.scene-character .char-name {
+    margin-top: 8px;
+    font-family: 'Cinzel', serif;
+    font-size: 0.9rem;
+    color: var(--gold-bright);
+    text-shadow: 0 2px 6px rgba(0,0,0,0.9);
+    background: rgba(13,10,8,0.7);
+    padding: 4px 12px;
+    border-radius: 12px;
+    display: inline-block;
+}
+@keyframes charAppear {
+    from { opacity: 0; transform: translateY(20px) scale(0.8); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.scene-location-info {
     position: relative;
-    z-index: 1;
+    z-index: 3;
     display: flex;
     align-items: center;
     gap: 16px;
     padding: 20px 24px;
     width: 100%;
 }
-.location-icon {
-    font-size: 3rem;
-    filter: drop-shadow(0 2px 8px rgba(0,0,0,0.5));
+.scene-icon {
+    font-size: 3.5rem;
+    filter: drop-shadow(0 2px 10px rgba(0,0,0,0.7));
 }
-.location-banner-content h2 {
-    font-size: 1.6rem;
+.scene-location-info h2 {
+    font-size: 1.7rem;
     margin-bottom: 4px;
-    text-shadow: 0 2px 8px rgba(0,0,0,0.8);
+    text-shadow: 0 2px 10px rgba(0,0,0,0.9);
 }
-.location-banner-content span:not(.location-icon) {
+.scene-location-info span:not(.scene-icon) {
     font-size: 0.9rem;
     color: var(--text-dim);
     font-style: italic;
-    text-shadow: 0 1px 4px rgba(0,0,0,0.8);
+    text-shadow: 0 1px 6px rgba(0,0,0,0.9);
+}
+
+/* ═══ Log colapsable ═══ */
+.log-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 20px;
+    background: var(--bg-panel-light);
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    font-family: 'Cinzel', serif;
+    font-size: 0.8rem;
+    color: var(--text-dim);
+    user-select: none;
+}
+.log-header:hover {
+    color: var(--gold);
+}
+#log-toggle-icon {
+    transition: transform 0.2s;
+}
+.narrative-log.collapsed {
+    max-height: 0;
+    overflow: hidden;
+    padding-top: 0;
+    padding-bottom: 0;
+}
+.narrative-log.collapsed + * #log-toggle-icon,
+.log-header.collapsed #log-toggle-icon {
+    transform: rotate(-90deg);
+}
+.narrative-log {
+    max-height: 200px;
+    transition: max-height 0.3s ease;
 }
 
 /* ═══ Viaje rápido ═══ */
@@ -1268,6 +1348,86 @@ h1, h2, h3, h4 {
 }
 ::-webkit-scrollbar-thumb:hover {
     background: var(--gold-dim);
+}
+
+/* ═══ Modal de evento con opciones ═══ */
+.event-container {
+    background: var(--bg-panel);
+    border: 1px solid var(--gold-dim);
+    border-radius: 10px;
+    max-width: 560px;
+    width: 92%;
+    padding: 28px;
+    box-shadow: 0 12px 50px rgba(0,0,0,0.7), 0 0 30px rgba(201,168,76,0.08);
+    animation: eventAppear 0.3s ease;
+}
+@keyframes eventAppear {
+    from { opacity: 0; transform: scale(0.92) translateY(16px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+}
+.event-header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 16px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border);
+}
+.event-icon {
+    font-size: 2.2rem;
+}
+.event-header h2 {
+    font-size: 1.4rem;
+    margin: 0;
+}
+.event-text {
+    font-size: 1.05rem;
+    line-height: 1.75;
+    color: var(--text);
+    margin-bottom: 22px;
+    white-space: pre-wrap;
+}
+.event-options {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.event-option-btn {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 18px;
+    background: var(--bg-panel-light);
+    border: 1px solid var(--border-light);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: 'Crimson Text', serif;
+    font-size: 1rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-align: left;
+    width: 100%;
+}
+.event-option-btn:hover {
+    border-color: var(--gold);
+    background: var(--bg-panel);
+    transform: translateX(4px);
+}
+.event-option-btn .option-icon {
+    font-size: 1.3rem;
+}
+.event-option-btn .option-hint {
+    display: block;
+    font-size: 0.8rem;
+    color: var(--text-dim);
+    margin-top: 2px;
+}
+.event-option-btn.danger:hover {
+    border-color: var(--red-bright);
+}
+.event-option-btn.primary {
+    border-color: var(--gold-dim);
+    background: linear-gradient(180deg, rgba(201,168,76,0.08) 0%, var(--bg-panel-light) 100%);
 }
 
 /* ═══ Pantalla de muerte ═══ */
