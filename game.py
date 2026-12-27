@@ -104,7 +104,15 @@ class Game:
 
         if self.state.character:
             char = Character.from_dict(self.state.character)
-            self.inventario = Inventario.from_dict(char.inventario if isinstance(char.inventario, dict) else {})
+            # Normalizar inventario: puede venir como dict plano o formato Inventario
+            inv_data = char.inventario
+            if isinstance(inv_data, dict) and "items" in inv_data:
+                inv_items = inv_data["items"]
+                peso_max = inv_data.get("peso_max", 20.0)
+            else:
+                inv_items = inv_data if isinstance(inv_data, dict) else {}
+                peso_max = 20.0
+            self.inventario = Inventario(items=dict(inv_items), peso_max=peso_max)
             self.equipo = Equipo.from_dict({
                 "funcional": char.equipo_funcional,
                 "estetico": char.equipo_estetico,
@@ -126,7 +134,9 @@ class Game:
         # Sincronizar sistemas al estado
         if self.state.character:
             char = Character.from_dict(self.state.character)
-            char.inventario = self.inventario.to_dict() if self.inventario else {}
+            # Mantener inventario como dict plano {item_id: cantidad}
+            if self.inventario:
+                char.inventario = dict(self.inventario.items)
             if self.equipo:
                 char.equipo_funcional = self.equipo.funcional
                 char.equipo_estetico = self.equipo.estetico
@@ -215,7 +225,7 @@ class Game:
         char.mana = char.mana_max
 
         self.state.character = char.to_dict()
-        self.inventario = Inventario.from_dict({"items": char.inventario})
+        self.inventario = Inventario(items=dict(char.inventario))
         self.equipo = Equipo()
         self.banca = GestorBanca(char, self.libro)
 
@@ -240,9 +250,13 @@ class Game:
         return Character.from_dict(self.state.character)
 
     def _sync_char(self, char: Character) -> None:
+        # Normalizar inventario a dict plano
+        inv = char.inventario
+        if isinstance(inv, dict) and "items" in inv:
+            char.inventario = inv["items"]
         self.state.character = char.to_dict()
         if self.inventario:
-            self.inventario.items = char.inventario
+            self.inventario.items = dict(char.inventario)
 
     def accion_explorar(self) -> str:
         """Explora la zona actual."""

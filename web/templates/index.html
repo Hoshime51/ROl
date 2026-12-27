@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Valdeluz — RPG de Fantasía</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Crimson+Text:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+</head>
+<body>
+    <!-- Pantalla de inicio / menú principal -->
+    <div id="screen-menu" class="screen active">
+        <div class="menu-container">
+            <h1 class="game-title">VALDELUZ</h1>
+            <p class="game-subtitle">RPG de Fantasía Medieval</p>
+            <div class="menu-buttons">
+                <button class="btn btn-primary" onclick="showNewGame()">Nueva Partida</button>
+                <button class="btn btn-secondary" onclick="showLoadGame()">Cargar Partida</button>
+            </div>
+            <div id="load-game-list" class="load-list hidden"></div>
+        </div>
+    </div>
+
+    <!-- Pantalla de creación de personaje -->
+    <div id="screen-creation" class="screen">
+        <div class="creation-container">
+            <h2>Creación de Personaje</h2>
+            <form id="character-form">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Nombre</label>
+                        <input type="text" id="char-nombre" required placeholder="Tu nombre">
+                    </div>
+                    <div class="form-group">
+                        <label>Edad</label>
+                        <input type="number" id="char-edad" value="18" min="1" max="500">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Género</label>
+                        <input type="text" id="char-genero" placeholder="Género">
+                    </div>
+                    <div class="form-group">
+                        <label>Apariencia</label>
+                        <input type="text" id="char-apariencia" placeholder="Descripción física">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>Raza</label>
+                    <div id="races-list" class="races-grid"></div>
+                    <input type="hidden" id="char-raza" value="humano">
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Familia / Origen</label>
+                        <input type="text" id="char-familia" placeholder="Tu familia">
+                    </div>
+                    <div class="form-group">
+                        <label>Clase Social</label>
+                        <select id="char-clase-social">
+                            <option value="pobre">Pobre</option>
+                            <option value="común" selected>Común</option>
+                            <option value="acomodada">Acomodada</option>
+                            <option value="noble">Noble</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>Clase de Personaje</label>
+                    <input type="text" id="char-clase" value="aventurero" placeholder="guerrero, mago, explorador...">
+                </div>
+
+                <div class="form-group">
+                    <label>Historia / Trasfondo</label>
+                    <textarea id="char-historia" rows="3" placeholder="Tu historia..."></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label>Atributos <span id="points-remaining" class="points-badge">14 puntos</span></label>
+                    <div id="attributes-list" class="attributes-grid"></div>
+                </div>
+
+                <div class="form-group">
+                    <label>Afinidades Mágicas (0-3)</label>
+                    <div id="affinities-list" class="affinities-grid"></div>
+                </div>
+
+                <div class="form-actions">
+                    <button type="button" class="btn btn-secondary" onclick="showScreen('menu')">Volver</button>
+                    <button type="submit" class="btn btn-primary">Crear Personaje</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Pantalla principal del juego -->
+    <div id="screen-game" class="screen">
+        <div class="game-layout">
+            <!-- Panel lateral: personaje -->
+            <aside class="panel character-panel">
+                <div class="char-header">
+                    <h3 id="char-name">—</h3>
+                    <span id="char-subtitle" class="char-subtitle">—</span>
+                </div>
+
+                <div class="stats-bars">
+                    <div class="stat-bar">
+                        <label>❤️ Vida</label>
+                        <div class="bar"><div id="bar-vida" class="bar-fill bar-vida"></div></div>
+                        <span id="text-vida">0/0</span>
+                    </div>
+                    <div class="stat-bar">
+                        <label>🔮 Maná</label>
+                        <div class="bar"><div id="bar-mana" class="bar-fill bar-mana"></div></div>
+                        <span id="text-mana">0/0</span>
+                    </div>
+                    <div class="stat-bar">
+                        <label>⚡ Energía</label>
+                        <div class="bar"><div id="bar-energia" class="bar-fill bar-energia"></div></div>
+                        <span id="text-energia">0/0</span>
+                    </div>
+                    <div class="stat-bar">
+                        <label>🍞 Saciedad</label>
+                        <div class="bar"><div id="bar-saciedad" class="bar-fill bar-saciedad"></div></div>
+                        <span id="text-saciedad">0/100</span>
+                    </div>
+                </div>
+
+                <div class="char-info">
+                    <div class="info-row"><span>Nivel</span><span id="char-nivel">1</span></div>
+                    <div class="info-row"><span>EXP</span><span id="char-exp">0/100</span></div>
+                    <div class="info-row"><span>💰 Efectivo</span><span id="char-dinero">0</span></div>
+                    <div class="info-row"><span>🏦 Banco</span><span id="char-banco">0</span></div>
+                </div>
+
+                <div class="char-attrs" id="char-attrs"></div>
+
+                <div class="clock-display">
+                    <span id="clock-fecha">—</span>
+                    <span id="clock-hora">—</span>
+                </div>
+            </aside>
+
+            <!-- Panel central: narrativa y acciones -->
+            <main class="panel main-panel">
+                <div class="location-header">
+                    <h2 id="location-name">—</h2>
+                    <span id="location-desc">—</span>
+                </div>
+
+                <div id="narrative-log" class="narrative-log">
+                    <p class="narrative-entry">Bienvenido a Valdeluz. Tu historia comienza aquí­...</p>
+                </div>
+
+                <div id="action-area" class="action-area">
+                    <!-- Las acciones se cargan dinámicamente -->
+                </div>
+            </main>
+
+            <!-- Panel derecho: contexto (NPCs, mapa, inventario) -->
+            <aside class="panel context-panel">
+                <div class="tab-buttons">
+                    <button class="tab-btn active" data-tab="actions" onclick="switchTab('actions')">Acciones</button>
+                    <button class="tab-btn" data-tab="npcs" onclick="switchTab('npcs')">NPCs</button>
+                    <button class="tab-btn" data-tab="map" onclick="switchTab('map')">Mapa</button>
+                    <button class="tab-btn" data-tab="inventory" onclick="switchTab('inventory')">Mochila</button>
+                </div>
+
+                <div id="tab-actions" class="tab-content active">
+                    <div class="action-grid">
+                        <button class="action-btn" onclick="doAction('explorar')">
+                            <span class="action-icon">🔍</span>
+                            <span>Explorar</span>
+                        </button>
+                        <button class="action-btn" onclick="doAction('descansar')">
+                            <span class="action-icon">😌</span>
+                            <span>Descansar</span>
+                        </button>
+                        <button class="action-btn" onclick="doAction('dormir')">
+                            <span class="action-icon">😴</span>
+                            <span>Dormir</span>
+                        </button>
+                        <button class="action-btn" onclick="doAction('comer')">
+                            <span class="action-icon">🍞</span>
+                            <span>Comer</span>
+                        </button>
+                        <button class="action-btn" onclick="showPanel('shop')">
+                            <span class="action-icon">🛒</span>
+                            <span>Tienda</span>
+                        </button>
+                        <button class="action-btn" onclick="showPanel('character')">
+                            <span class="action-icon">📋</span>
+                            <span>Ficha</span>
+                        </button>
+                        <button class="action-btn" onclick="showPanel('spells')">
+                            <span class="action-icon">✨</span>
+                            <span>Magia</span>
+                        </button>
+                        <button class="action-btn" onclick="checkDespertar()">
+                            <span class="action-icon">🌟</span>
+                            <span>Despertar</span>
+                        </button>
+                        <button class="action-btn action-btn-danger" onclick="showPanel('combat')">
+                            <span class="action-icon">⚔️</span>
+                            <span>Combatir</span>
+                        </button>
+                        <button class="action-btn" onclick="doAction('guardar')">
+                            <span class="action-icon">💾</span>
+                            <span>Guardar</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div id="tab-npcs" class="tab-content">
+                    <div id="npcs-list" class="npcs-list">
+                        <p class="empty-msg">No hay nadie aquí­.</p>
+                    </div>
+                </div>
+
+                <div id="tab-map" class="tab-content">
+                    <div id="map-list" class="map-list"></div>
+                </div>
+
+                <div id="tab-inventory" class="tab-content">
+                    <div class="inventory-header">
+                        <span id="inventory-weight">0/20 kg</span>
+                    </div>
+                    <div id="inventory-list" class="inventory-list"></div>
+                </div>
+            </aside>
+        </div>
+    </div>
+
+    <!-- Modal genérico para paneles -->
+    <div id="modal-overlay" class="modal-overlay hidden" onclick="closeModal()">
+        <div id="modal-content" class="modal-content" onclick="event.stopPropagation()">
+            <button class="modal-close" onclick="closeModal()">✕</button>
+            <div id="modal-body"></div>
+        </div>
+    </div>
+
+    <!-- Modal de diálogo con NPC -->
+    <div id="dialogue-modal" class="modal-overlay hidden">
+        <div class="dialogue-container">
+            <div class="dialogue-header">
+                <h3 id="dialogue-npc-name">—</h3>
+                <span id="dialogue-npc-impression" class="dialogue-impression">—</span>
+            </div>
+            <div id="dialogue-text" class="dialogue-text"></div>
+            <div class="dialogue-input-area">
+                <input type="text" id="dialogue-input" placeholder="Escribe tu mensaje..."
+                       onkeypress="if(event.key==='Enter') sendDialogue()">
+                <button class="btn btn-primary" onclick="sendDialogue()">Enviar</button>
+            </div>
+            <div class="dialogue-actions">
+                <button class="btn btn-secondary" onclick="closeDialogue()">Cerrar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de combate -->
+    <div id="combat-modal" class="modal-overlay hidden">
+        <div class="combat-container">
+            <h2>⚔️ Combate</h2>
+            <div id="combat-round" class="combat-round">Ronda 1</div>
+            <div id="combat-combatants" class="combat-combatants"></div>
+            <div id="combat-log" class="combat-log"></div>
+            <div id="combat-actions" class="combat-actions"></div>
+        </div>
+    </div>
+
+    <!-- Modal de Despertar -->
+    <div id="awakening-modal" class="modal-overlay hidden">
+        <div class="awakening-container">
+            <h2>✨ El Despertar ✨</h2>
+            <p class="awakening-subtitle">Elige una de las cinco cartas:</p>
+            <div id="awakening-cards" class="awakening-cards"></div>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/game.js') }}"></script>
+</body>
+</html>

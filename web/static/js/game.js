@@ -1,0 +1,751 @@
+/* ═══ Valdeluz — Frontend JavaScript ═══ */
+
+const API = "/api";
+let gameState = null;
+let currentDialogueNpc = null;
+let attributePoints = 14;
+const baseAttributes = { FUE: 8, DES: 8, CON: 8, INT: 8, SAB: 8, CAR: 8, LCK: 8 };
+let currentAttributes = { ...baseAttributes };
+
+// ═══ Utilidades ═══
+
+async function api(path, options = {}) {
+    const url = API + path;
+    const config = {
+        headers: { "Content-Type": "application/json" },
+        ...options,
+    };
+    if (options.body && typeof options.body === "object") {
+        config.body = JSON.stringify(options.body);
+    }
+    const res = await fetch(url, config);
+    return res.json();
+}
+
+function showScreen(name) {
+    document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+    document.getElementById(`screen-${name}`).classList.add("active");
+    if (name === "game") {
+        refreshState();
+    }
+}
+
+function addNarrative(text, type = "") {
+    const log = document.getElementById("narrative-log");
+    const entry = document.createElement("div");
+    entry.className = `narrative-entry ${type}`;
+    entry.textContent = text;
+    log.appendChild(entry);
+    log.scrollTop = log.scrollHeight;
+}
+
+function clearNarrative() {
+    document.getElementById("narrative-log").innerHTML = "";
+}
+
+// ═══ Menú principal ═══
+
+function showNewGame() {
+    const nombre = prompt("Nombre de la partida:", "mi_partida");
+    if (!nombre) return;
+    api("/new_game", { method: "POST", body: { nombre } }).then(data => {
+        if (data.ok) {
+            loadCreationScreen();
+            showScreen("creation");
+        } else {
+            alert(data.mensaje);
+        }
+    });
+}
+
+function showLoadGame() {
+    api("/saves").then(saves => {
+        const list = document.getElementById("load-game-list");
+        list.innerHTML = "";
+        if (saves.length === 0) {
+            list.innerHTML = '<p class="empty-msg">No hay partidas guardadas.</p>';
+        } else {
+            saves.forEach(save => {
+                const div = document.createElement("div");
+                div.className = `load-item ${save.terminada ? "dead" : ""}`;
+                const fecha = save.fecha ? `${save.fecha.dia}/${save.fecha.mes + 1}/${save.fecha.anio}` : "?";
+                div.innerHTML = `
+                    <span>${save.character}</span>
+                    <span>${save.terminada ? "💀" : "▶"} ${fecha}</span>
+                `;
+                if (!save.terminada) {
+                    div.onclick = () => loadGame(save.filename.replace(".db", ""));
+                }
+                list.appendChild(div);
+            });
+        }
+        list.classList.remove("hidden");
+    });
+}
+
+function loadGame(nombre) {
+    api("/load_game", { method: "POST", body: { nombre } }).then(data => {
+        if (data.ok) {
+            gameState = data.state;
+            showScreen("game");
+            addNarrative(`Partida cargada. ${data.mensaje}`, "system");
+        } else {
+            alert(data.mensaje);
+        }
+    });
+}
+
+// ═══ Creación de personaje ═══
+
+function loadCreationScreen() {
+    // Cargar razas
+    api("/races").then(races => {
+        const container = document.getElementById("races-list");
+        container.innerHTML = "";
+        races.forEach(raza => {
+            const card = document.createElement("div");
+            card.className = `race-card ${raza.id === "humano" ? "selected" : ""}`;
+            card.dataset.razaId = raza.id;
+            const pros = raza.capacidades.map(c => `<div class="pro">+ ${c.nombre}</div>`).join("");
+            const cons = raza.desventajas.map(d => `<div class="con">- ${d.nombre}</div>`).join("");
+            card.innerHTML = `
+                <h4>${raza.nombre}</h4>
+                <p>${raza.descripcion}</p>
+                <div class="race-traits">${pros}${cons}</div>
+            `;
+            card.onclick = () => {
+                document.querySelectorAll(".race-card").forEach(c => c.classList.remove("selected"));
+                card.classList.add("selected");
+                document.getElementById("char-raza").value = raza.id;
+            };
+            container.appendChild(card);
+        });
+    });
+
+    // Atributos
+    renderAttributes();
+
+    // Afinidades
+    const affinitiesContainer = document.getElementById("affinities-list");
+    affinitiesContainer.innerHTML = "";
+    ["fuego", "agua", "aire", "tierra", "luz", "sombra"].forEach(elem => {
+        const div = document.createElement("div");
+        div.className = "affinity-item";
+        div.innerHTML = `
+            <label>${elem.charAt(0).toUpperCase() + elem.slice(1)}</label>
+            <select id="aff-${elem}">
+                <option value="0">0</option>
+                <option value="1">1</option>
+                <option value="2">2</option>
+                <option value="3">3</option>
+            </select>
+        `;
+        affinitiesContainer.appendChild(div);
+    });
+
+    // Form submit
+    document.getElementById("character-form").onsubmit = submitCharacter;
+}
+
+function renderAttributes() {
+    const container = document.getElementById("attributes-list");
+    container.innerHTML = "";
+    const names = { FUE: "Fuerza", DES: "Destreza", CON: "Constitución", INT: "Inteligencia", SAB: "Sabiduría", CAR: "Carisma", LCK: "Suerte" };
+    Object.keys(currentAttributes).forEach(attr => {
+        const div = document.createElement("div");
+        div.className = "attr-item";
+        div.innerHTML = `
+            <label>${names[attr]}</label>
+            <div class="attr-controls">
+                <button type="button" onclick="changeAttr('${attr}', -1)">−</button>
+                <span class="attr-value" id="attr-${attr}">${currentAttributes[attr]}</span>
+                <button type="button" onclick="changeAttr('${attr}', 1)">+</button>
+            </div>
+        `;
+        container.appendChild(div);
+    });
+    updatePointsDisplay();
+}
+
+function changeAttr(attr, delta) {
+    const newVal = currentAttributes[attr] + delta;
+    if (newVal < 3 || newVal > 18) return;
+    if (delta > 0 && attributePoints <= 0) return;
+    currentAttributes[attr] = newVal;
+    attributePoints -= delta;
+    document.getElementById(`attr-${attr}`).textContent = newVal;
+    updatePointsDisplay();
+}
+
+function updatePointsDisplay() {
+    document.getElementById("points-remaining").textContent = `${attributePoints} puntos`;
+}
+
+function submitCharacter(e) {
+    e.preventDefault();
+    const afinidades = {};
+    ["fuego", "agua", "aire", "tierra", "luz", "sombra"].forEach(elem => {
+        afinidades[elem] = parseInt(document.getElementById(`aff-${elem}`).value) || 0;
+    });
+
+    const datos = {
+        nombre: document.getElementById("char-nombre").value,
+        edad: parseInt(document.getElementById("char-edad").value) || 18,
+        genero: document.getElementById("char-genero").value,
+        apariencia: document.getElementById("char-apariencia").value,
+        raza_id: document.getElementById("char-raza").value,
+        familia: document.getElementById("char-familia").value,
+        clase_social: document.getElementById("char-clase-social").value,
+        clase_personaje: document.getElementById("char-clase").value,
+        historia: document.getElementById("char-historia").value,
+        atributos: currentAttributes,
+        afinidades: afinidades,
+    };
+
+    api("/create_character", { method: "POST", body: datos }).then(data => {
+        gameState = data.state;
+        showScreen("game");
+        addNarrative(data.mensaje, "system");
+        addNarrative("Tu historia comienza en Valdeluz. ¿Qué quieres hacer?", "system");
+    });
+}
+
+// ═══ Estado del juego ═══
+
+async function refreshState() {
+    const data = await api("/state");
+    if (data.error) return;
+    gameState = data;
+    updateCharacterPanel(data.character);
+    updateClock(data.clock);
+    updateLocation(data.character);
+    updateNpcsList();
+    updateMapList();
+    updateInventoryList();
+
+    if (data.terminada) {
+        addNarrative(`💀 ${data.causa_muerte || "Has muerto"}`, "error");
+    }
+}
+
+function updateCharacterPanel(char) {
+    if (!char) return;
+    document.getElementById("char-name").textContent = char.nombre;
+    document.getElementById("char-subtitle").textContent =
+        `${char.edad} años — ${char.raza} — ${char.clase_personaje}`;
+
+    updateBar("vida", char.vida, char.vida_max);
+    updateBar("mana", char.mana, char.mana_max);
+    updateBar("energia", char.energia, char.energia_max);
+    updateBar("saciedad", char.saciedad, 100);
+
+    document.getElementById("char-nivel").textContent = char.nivel;
+    document.getElementById("char-exp").textContent = `${char.experiencia}/${char.experiencia_siguiente}`;
+    document.getElementById("char-dinero").textContent = char.dinero_texto;
+    document.getElementById("char-banco").textContent = char.banco_texto;
+
+    // Atributos
+    const attrsContainer = document.getElementById("char-attrs");
+    attrsContainer.innerHTML = "";
+    Object.entries(char.atributos).forEach(([key, attr]) => {
+        const div = document.createElement("div");
+        div.className = "attr-row";
+        div.innerHTML = `
+            <span class="attr-name">${attr.nombre}</span>
+            <span><span class="attr-val">${attr.valor}</span> <span class="attr-mod">${attr.mod >= 0 ? "+" : ""}${attr.mod}</span></span>
+        `;
+        attrsContainer.appendChild(div);
+    });
+}
+
+function updateBar(name, current, max) {
+    const pct = max > 0 ? (current / max) * 100 : 0;
+    document.getElementById(`bar-${name}`).style.width = `${pct}%`;
+    document.getElementById(`text-${name}`).textContent = `${current}/${max}`;
+}
+
+function updateClock(clock) {
+    document.getElementById("clock-fecha").textContent = clock.fecha;
+    document.getElementById("clock-hora").textContent =
+        `${clock.dia_semana} — ${clock.estacion}`;
+}
+
+function updateLocation(char) {
+    if (!char) return;
+    api("/map").then(data => {
+        if (data.actual) {
+            document.getElementById("location-name").textContent = data.actual.nombre;
+            document.getElementById("location-desc").textContent = data.actual.descripcion;
+        }
+    });
+}
+
+// ═══ Acciones ═══
+
+async function doAction(accion, params = {}) {
+    const data = await api(`/action/${accion}`, { method: "POST", body: params });
+    if (data.error) {
+        addNarrative(data.error, "error");
+        return;
+    }
+    if (data.resultado) {
+        const type = data.resultado.includes("❌") || data.resultado.includes("FALLO") ? "error"
+            : data.resultado.includes("✅") || data.resultado.includes("ÉXITO") ? "success"
+            : data.resultado.includes("🎲") ? "dice"
+            : "";
+        addNarrative(data.resultado, type);
+    }
+    if (data.state) {
+        gameState = data.state;
+        updateCharacterPanel(data.state.character);
+        updateClock(data.state.clock);
+        updateNpcsList();
+        updateMapList();
+        updateInventoryList();
+    }
+    if (data.muerte) {
+        addNarrative(data.muerte, "error");
+    }
+}
+
+function switchTab(tab) {
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".tab-content").forEach(c => c.classList.remove("active"));
+    document.querySelector(`[data-tab="${tab}"]`).classList.add("active");
+    document.getElementById(`tab-${tab}`).classList.add("active");
+
+    if (tab === "npcs") updateNpcsList();
+    if (tab === "map") updateMapList();
+    if (tab === "inventory") updateInventoryList();
+}
+
+// ═══ NPCs ═══
+
+async function updateNpcsList() {
+    const data = await api("/npcs");
+    const container = document.getElementById("npcs-list");
+    container.innerHTML = "";
+    if (data.length === 0) {
+        container.innerHTML = '<p class="empty-msg">No hay nadie aquí­.</p>';
+        return;
+    }
+    data.forEach(npc => {
+        const card = document.createElement("div");
+        card.className = "npc-card";
+        card.innerHTML = `
+            <h4>${npc.nombre}</h4>
+            <p>${npc.descripcion}</p>
+            <div class="npc-impression">${npc.impresion}</div>
+        `;
+        card.onclick = () => openDialogue(npc);
+        container.appendChild(card);
+    });
+}
+
+function openDialogue(npc) {
+    currentDialogueNpc = npc;
+    document.getElementById("dialogue-npc-name").textContent = npc.nombre;
+    document.getElementById("dialogue-npc-impression").textContent = npc.impresion;
+    document.getElementById("dialogue-text").textContent =
+        `*${npc.nombre} te mira expectante.*`;
+    document.getElementById("dialogue-input").value = "";
+    document.getElementById("dialogue-modal").classList.remove("hidden");
+    document.getElementById("dialogue-input").focus();
+}
+
+function closeDialogue() {
+    document.getElementById("dialogue-modal").classList.add("hidden");
+    currentDialogueNpc = null;
+}
+
+async function sendDialogue() {
+    const input = document.getElementById("dialogue-input");
+    const mensaje = input.value.trim();
+    if (!mensaje || !currentDialogueNpc) return;
+
+    document.getElementById("dialogue-text").textContent = "...";
+    input.value = "";
+
+    const data = await api("/action/hablar", {
+        method: "POST",
+        body: { npc_id: currentDialogueNpc.id, mensaje },
+    });
+
+    if (data.resultado) {
+        document.getElementById("dialogue-text").textContent = data.resultado;
+        addNarrative(`💬 ${data.resultado}`, "");
+    }
+    if (data.state) {
+        gameState = data.state;
+        updateCharacterPanel(data.state.character);
+        updateClock(data.state.clock);
+    }
+}
+
+// ═══ Mapa ═══
+
+async function updateMapList() {
+    const data = await api("/map");
+    const container = document.getElementById("map-list");
+    container.innerHTML = "";
+    if (!data.ubicaciones || data.ubicaciones.length === 0) {
+        container.innerHTML = '<p class="empty-msg">No conoces ningún lugar.</p>';
+        return;
+    }
+    data.ubicaciones.forEach(ubic => {
+        const div = document.createElement("div");
+        div.className = `map-item ${ubic.es_actual ? "current" : ""}`;
+        const danger = ubic.nivel_peligro > 3
+            ? `<span class="map-danger">⚠ Peligro ${ubic.nivel_peligro}</span>` : "";
+        div.innerHTML = `
+            <h4>${ubic.nombre} ${ubic.es_actual ? "📍" : ""}</h4>
+            <span class="map-type">${ubic.tipo}</span>
+            <p>${ubic.descripcion}</p>
+            ${danger}
+        `;
+        if (!ubic.es_actual) {
+            div.onclick = () => travelTo(ubic.id);
+        }
+        container.appendChild(div);
+    });
+}
+
+async function travelTo(destino) {
+    const medio = prompt("¿Medio de transporte? (a_pie, caballo, carruaje, barco, magia)", "a_pie");
+    if (!medio) return;
+    await doAction("viajar", { destino, medio });
+    switchTab("map");
+}
+
+// ═══ Inventario ═══
+
+async function updateInventoryList() {
+    const data = await api("/inventory");
+    const container = document.getElementById("inventory-list");
+    container.innerHTML = "";
+
+    document.getElementById("inventory-weight").textContent =
+        `${data.peso_actual}/${data.peso_max} kg`;
+
+    if (!data.items || data.items.length === 0) {
+        container.innerHTML = '<p class="empty-msg">Mochila vacía.</p>';
+        return;
+    }
+
+    data.items.forEach(item => {
+        const div = document.createElement("div");
+        div.className = "inventory-item";
+        div.innerHTML = `
+            <span class="item-name">${item.nombre}</span>
+            <span>
+                <span class="item-qty">x${item.cantidad}</span>
+                <span class="item-weight"> ${item.peso_total}kg</span>
+            </span>
+        `;
+        div.title = `${item.descripcion}\nValor: ${item.valor_texto}`;
+        if (item.es_consumible) {
+            div.onclick = () => useItem(item.id);
+            div.style.cursor = "pointer";
+        }
+        container.appendChild(div);
+    });
+}
+
+async function useItem(itemId) {
+    // Por ahora solo mostrar info; el uso seExpande después
+    addNarrative(`Usaste ${itemId}. (Función en desarrollo)`, "system");
+}
+
+// ═══ Modales ═══
+
+function showPanel(panel) {
+    const modal = document.getElementById("modal-overlay");
+    const body = document.getElementById("modal-body");
+    modal.classList.remove("hidden");
+
+    if (panel === "shop") {
+        loadShop(body);
+    } else if (panel === "character") {
+        loadCharacterSheet(body);
+    } else if (panel === "spells") {
+        loadSpellsPanel(body);
+    } else if (panel === "combat") {
+        closeModal();
+        showCombatSetup();
+    }
+}
+
+function closeModal() {
+    document.getElementById("modal-overlay").classList.add("hidden");
+}
+
+async function loadShop(container) {
+    const data = await api("/shop");
+    container.innerHTML = `
+        <h2>🛒 Tienda</h2>
+        <p style="color: var(--gold); margin-bottom: 16px;">Tu dinero: ${data.dinero_texto}</p>
+        <div class="shop-grid" id="shop-grid"></div>
+    `;
+    const grid = document.getElementById("shop-grid");
+    data.items.forEach(item => {
+        const div = document.createElement("div");
+        div.className = "shop-item";
+        div.innerHTML = `
+            <h4>${item.nombre}</h4>
+            <p>${item.descripcion}</p>
+            <div class="shop-item-footer">
+                <span class="shop-price">${item.valor_texto}</span>
+                <button class="btn btn-primary btn-small" onclick="buyItem('${item.id}')">Comprar</button>
+            </div>
+        `;
+        grid.appendChild(div);
+    });
+}
+
+async function buyItem(itemId) {
+    await doAction("comprar", { item_id: itemId, cantidad: 1 });
+    closeModal();
+}
+
+async function loadCharacterSheet(container) {
+    const char = gameState?.character;
+    if (!char) return;
+
+    let rasgosHtml = char.rasgos.map(r => `
+        <div class="trait-item ${r.tipo}">
+            <strong>${r.nombre}</strong> — ${r.descripcion}
+        </div>
+    `).join("") || "<p class='empty-msg'>Sin rasgos</p>";
+
+    let habHtml = char.habilidades.map(h => `
+        <div class="sheet-item"><span>${h.nombre}</span><span>${h.rareza} (dominio ${h.dominio})</span></div>
+    `).join("") || "<p class='empty-msg'>Sin habilidades</p>";
+
+    container.innerHTML = `
+        <h2>📋 ${char.nombre}</h2>
+        <div class="sheet-section">
+            <h3>Información</h3>
+            <div class="sheet-grid">
+                <div class="sheet-item"><span>Edad</span><span>${char.edad} (${char.edad_biologica} bio)</span></div>
+                <div class="sheet-item"><span>Raza</span><span>${char.raza}</span></div>
+                <div class="sheet-item"><span>Clase</span><span>${char.clase_personaje}</span></div>
+                <div class="sheet-item"><span>Clase social</span><span>${char.clase_social}</span></div>
+                <div class="sheet-item"><span>Nivel</span><span>${char.nivel}</span></div>
+                <div class="sheet-item"><span>Plano</span><span>${char.plano}</span></div>
+            </div>
+        </div>
+        <div class="sheet-section">
+            <h3>Rasgos</h3>
+            ${rasgosHtml}
+        </div>
+        <div class="sheet-section">
+            <h3>Habilidades</h3>
+            ${habHtml}
+        </div>
+    `;
+}
+
+async function loadSpellsPanel(container) {
+    const char = gameState?.character;
+    if (!char) return;
+
+    let spellsHtml = char.grimorio.map(h => `
+        <div class="shop-item">
+            <h4>${h.nombre}</h4>
+            <p>${h.descripcion}</p>
+            <div class="shop-item-footer">
+                <span style="color: var(--blue-bright)">${h.elemento} — ${h.costo_mana} maná</span>
+                <button class="btn btn-primary btn-small" onclick="castSpell('${h.id}')">Lanzar</button>
+            </div>
+        </div>
+    `).join("") || "<p class='empty-msg'>Tu grimorio está vacío.</p>";
+
+    container.innerHTML = `
+        <h2>✨ Grimorio</h2>
+        <div class="shop-grid" style="margin-top: 16px;">${spellsHtml}</div>
+        <hr style="border-color: var(--border); margin: 20px 0;">
+        <h3>Crear nuevo hechizo</h3>
+        <div class="form-group" style="margin-top: 12px;">
+            <input type="text" id="new-spell-name" placeholder="Nombre del hechizo" style="margin-bottom: 8px;">
+            <select id="new-spell-element" style="margin-bottom: 8px;">
+                <option value="fuego">Fuego</option>
+                <option value="agua">Agua</option>
+                <option value="aire">Aire</option>
+                <option value="tierra">Tierra</option>
+                <option value="luz">Luz</option>
+                <option value="sombra">Sombra</option>
+            </select>
+            <textarea id="new-spell-desc" rows="2" placeholder="¿Qué quieres conseguir?"></textarea>
+            <button class="btn btn-primary" style="margin-top: 8px;" onclick="createSpell()">Crear Hechizo</button>
+        </div>
+    `;
+}
+
+async function castSpell(spellId) {
+    await doAction("lanzar_hechizo", { hechizo_id: spellId });
+    closeModal();
+}
+
+async function createSpell() {
+    const nombre = document.getElementById("new-spell-name").value;
+    const elemento = document.getElementById("new-spell-element").value;
+    const descripcion = document.getElementById("new-spell-desc").value;
+    if (!nombre || !descripcion) {
+        alert("Completa el nombre y la descripción.");
+        return;
+    }
+    await doAction("crear_hechizo", { nombre, elemento, descripcion });
+    closeModal();
+}
+
+// ═══ Combate ═══
+
+function showCombatSetup() {
+    const enemigos = prompt("¿Qué enemigos enfrentas? (separados por coma, ej: lobo,lobo,bandido)", "lobo");
+    if (!enemigos) return;
+    const lista = enemigos.split(",").map(e => e.trim()).filter(e => e);
+    startCombat(lista);
+}
+
+async function startCombat(enemigos) {
+    const data = await api("/action/combatir", { method: "POST", body: { enemigos } });
+    if (data.resultado) {
+        addNarrative(data.resultado, "combat");
+    }
+    document.getElementById("combat-modal").classList.remove("hidden");
+    updateCombatUI();
+}
+
+async function updateCombatUI() {
+    const data = await api("/combat");
+    if (!data.en_combate) {
+        document.getElementById("combat-modal").classList.add("hidden");
+        return;
+    }
+
+    document.getElementById("combat-round").textContent = `Ronda ${data.ronda}`;
+
+    const container = document.getElementById("combat-combatants");
+    container.innerHTML = "";
+    data.combatientes.forEach(c => {
+        const div = document.createElement("div");
+        div.className = `combatant ${c.es_enemigo ? "enemy" : "player"} ${c.es_turno_actual ? "active-turn" : ""} ${!c.vivo ? "dead" : ""}`;
+        const hpPct = c.vida_max > 0 ? (c.vida / c.vida_max) * 100 : 0;
+        div.innerHTML = `
+            <span class="combatant-name">${c.es_turno_actual ? "▶ " : ""}${c.nombre}</span>
+            <div class="combatant-hp-bar"><div class="combatant-hp-fill" style="width: ${hpPct}%"></div></div>
+            <span class="combatant-hp-text">${c.vida}/${c.vida_max}</span>
+        `;
+        container.appendChild(div);
+    });
+
+    // Acciones
+    const actionsContainer = document.getElementById("combat-actions");
+    actionsContainer.innerHTML = "";
+    if (data.es_turno_jugador && !data.terminado) {
+        const enemigos = data.combatientes.filter(c => c.es_enemigo && c.vivo);
+        enemigos.forEach(enemy => {
+            const btn = document.createElement("button");
+            btn.className = "btn btn-danger";
+            btn.textContent = `🗡️ Atacar ${enemy.nombre}`;
+            btn.onclick = () => combatAttack(enemy.id);
+            actionsContainer.appendChild(btn);
+        });
+        const defBtn = document.createElement("button");
+        defBtn.className = "btn btn-secondary";
+        defBtn.textContent = "🛡️ Defender";
+        defBtn.onclick = () => addNarrative("Te pones en guardia.", "combat");
+        actionsContainer.appendChild(defBtn);
+    } else if (data.terminado) {
+        const btn = document.createElement("button");
+        btn.className = "btn btn-primary";
+        btn.textContent = "Continuar";
+        btn.onclick = () => {
+            document.getElementById("combat-modal").classList.add("hidden");
+            refreshState();
+        };
+        actionsContainer.appendChild(btn);
+    } else {
+        actionsContainer.innerHTML = '<p style="color: var(--text-dim);">Turno del enemigo...</p>';
+        // Auto-procesar turno enemigo después de un momento
+        setTimeout(() => processEnemyTurn(), 1500);
+    }
+}
+
+async function combatAttack(objetivoId) {
+    const data = await api("/action/atacar", { method: "POST", body: { objetivo_id: objetivoId } });
+    if (data.resultado) {
+        addNarrative(data.resultado, "combat");
+        const log = document.getElementById("combat-log");
+        const entry = document.createElement("div");
+        entry.textContent = data.resultado;
+        log.appendChild(entry);
+        log.scrollTop = log.scrollHeight;
+    }
+    updateCombatUI();
+}
+
+async function processEnemyTurn() {
+    // El enemigo ataca automáticamente al jugador
+    const data = await api("/combat");
+    if (!data.en_combate || data.es_turno_jugador || data.terminado) {
+        updateCombatUI();
+        return;
+    }
+    // Simular ataque enemigo (el backend debería manejarlo, por ahora simamos)
+    addNarrative("El enemigo ataca...", "combat");
+    updateCombatUI();
+}
+
+// ═══ Despertar ═══
+
+async function checkDespertar() {
+    const data = await api("/despertar");
+    if (!data.pendiente) {
+        addNarrative("No tienes ningún Despertar pendiente. Sigue entrenando y progresando.", "system");
+        return;
+    }
+
+    const container = document.getElementById("awakening-cards");
+    container.innerHTML = "";
+    data.cartas.forEach((carta, i) => {
+        const card = document.createElement("div");
+        card.className = `awakening-card rareza-${carta.rareza}`;
+        card.innerHTML = `
+            <span class="card-rareza">${carta.rareza_nombre}</span>
+            <span class="card-nombre">${carta.nombre}</span>
+            <span class="card-tipo">${carta.tipo}</span>
+            <p class="card-efecto">${carta.efecto}</p>
+            <span class="card-costo">🔮 ${carta.costo_mana} maná</span>
+            <p class="card-ejemplo">${carta.ejemplo_dominio}</p>
+        `;
+        card.onclick = () => chooseCard(i + 1);
+        container.appendChild(card);
+    });
+
+    document.getElementById("awakening-modal").classList.remove("hidden");
+}
+
+async function chooseCard(indice) {
+    const data = await api("/action/elegir_carta", { method: "POST", body: { indice } });
+    document.getElementById("awakening-modal").classList.add("hidden");
+    if (data.resultado) {
+        addNarrative(data.resultado, "success");
+    }
+    if (data.state) {
+        gameState = data.state;
+        updateCharacterPanel(data.state.character);
+    }
+}
+
+// ═══ Init ═══
+
+document.addEventListener("DOMContentLoaded", () => {
+    // Verificar si hay partida activa
+    api("/state").then(data => {
+        if (data.character) {
+            gameState = data;
+            showScreen("game");
+        }
+    });
+});
