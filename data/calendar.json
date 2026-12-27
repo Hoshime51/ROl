@@ -1,0 +1,16 @@
+{
+  "meses": [
+    "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+    "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"
+  ],
+  "dias_por_mes": 30,
+  "meses_por_anio": 12,
+  "dias_por_anio": 360,
+  "estaciones": ["Primavera", "Verano", "Otoño", "Invierno"],
+  "dias_semana": ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"],
+  "festividades": [
+    {"nombre": "Día de la Fundación", "mes": 0, "dia": 1},
+    {"nombre": "Noche de las Estrellas", "mes": 5, "dia": 15},
+    {"nombre": "Cosecha Mayor", "mes": 8, "dia": 30}
+  ]
+}
