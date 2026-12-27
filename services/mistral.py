@@ -170,11 +170,204 @@ Devuelve un JSON con:
         return f"{accion}. Las cosas no salen bien..."
 
     def _dialogo_local(self, npc: dict, mensaje_jugador: str) -> dict:
-        """Diálogo de fallback sin API."""
+        """Diálogo de fallback sin API. Varía según personalidad del NPC y contenido."""
+        import random
+        rng = random.Random(hash(npc.get("id", "") + mensaje_jugador) % (2**32))
+
         nombre = npc.get("nombre", "Alguien")
+        personalidad = npc.get("personalidad", {})
+        mensaje_lower = mensaje_jugador.lower()
+
+        sociable = personalidad.get("sociable", 0.5)
+        reservada = personalidad.get("reservada", 0.5)
+        inteligente = personalidad.get("inteligente", 0.5)
+        chismosa = personalidad.get("chismosa", 0.0)
+        orgulloso = personalidad.get("orgulloso", 0.0)
+
+        # Detectar tipo de mensaje
+        es_saludo = any(p in mensaje_lower for p in ["hola", "buenas", "saludos", "hey"])
+        es_pregunta = "?" in mensaje_jugador or any(p in mensaje_lower for p in ["qué", "como", "donde", "cuando", "por", "cuál"])
+        es_despedida = any(p in mensaje_lower for p in ["adiós", "chau", "nos vemos", "me voy"])
+        menciona_magia = any(p in mensaje_lower for p in ["magia", "hechizo", "portal", "academia"])
+        menciona_comida = any(p in mensaje_lower for p in ["comer", "pan", "comida", "hambre", "posada"])
+        menciona_ayuda = any(p in mensaje_lower for p in ["ayuda", "ayudame", "necesito"])
+
+        # Respuestas según contexto y personalidad
+        if es_saludo:
+            if sociable > 0.7:
+                opciones = [
+                    f"¡Hola! ¿En qué puedo ayudarte?",
+                    f"¡Buenas! Me alegra verte. ¿Cómo va todo?",
+                    f"¡Oh, hola! Justamente te estaba esperando.",
+                ]
+                expresion = "feliz"
+            elif reservada > 0.7:
+                opciones = [
+                    f"Hola. ¿Qué necesitas?",
+                    f"Saludos. Habla, te escucho.",
+                    f"Hola. No tenemos mucho tiempo.",
+                ]
+                expresion = "neutral"
+            else:
+                opciones = [
+                    f"Hola, {nombre} asiente con la cabeza.",
+                    f"Buenas. ¿Algo en particular?",
+                    f"Hola. ¿En qué andas?",
+                ]
+                expresion = "neutral"
+            pose = "relajada"
+            mirada = "directa"
+
+        elif es_despedida:
+            if sociable > 0.7:
+                opciones = [
+                    f"¡Cuídate! Nos vemos pronto.",
+                    f"¡Hasta luego! No tardes en volver.",
+                    f"¡Adiós! Ten cuidado por ahí.",
+                ]
+                expresion = "feliz"
+            else:
+                opciones = [
+                    f"Adiós.",
+                    f"Nos vemos.",
+                    f"Que te vaya bien.",
+                ]
+                expresion = "neutral"
+            pose = "relajada"
+            mirada = "directa"
+
+        elif menciona_ayuda:
+            if sociable > 0.6:
+                opciones = [
+                    f"¿Ayuda? Dime qué necesitas y veo qué puedo hacer.",
+                    f"Claro, cuenta conmigo. ¿Qué pasa?",
+                    f"Por supuesto. ¿En qué te puedo ser útil?",
+                ]
+                expresion = "preocupada"
+            else:
+                opciones = [
+                    f"¿Ayuda con qué exactamente?",
+                    f"Depende de qué necesites...",
+                    f"No prometo nada, pero escucha.",
+                ]
+                expresion = "neutral"
+            pose = "inclinada_hacia_delante"
+            mirada = "directa"
+
+        elif menciona_magia:
+            if inteligente > 0.7:
+                opciones = [
+                    f"La magia es un arte delicado. ¿Qué quieres saber?",
+                    f"Interestante tema. Los portales son especialmente peligrosos...",
+                    f"¿Magia? Hay mucho que no entiendes todavía.",
+                ]
+                expresion = "neutral"
+            elif reservada > 0.7:
+                opciones = [
+                    f"No me gusta hablar de eso.",
+                    f"Cambiemos de tema, por favor.",
+                    f"Eso... es complicado.",
+                ]
+                expresion = "preocupada"
+                mirada = "esquiva"
+            else:
+                opciones = [
+                    f"¿Magia? No sé mucho de eso.",
+                    f"Mi abuela decía que la magia tiene precio.",
+                    f"Mejor no metafors en eso.",
+                ]
+                expresion = "neutral"
+            pose = "brazos_cruzados" if reservada > 0.7 else "relajada"
+            mirada = "esquiva" if reservada > 0.7 else "directa"
+
+        elif menciona_comida:
+            if chismosa > 0.5 or sociable > 0.7:
+                opciones = [
+                    f"¡La posada del Ciervo tiene el mejor guiso de la ciudad!",
+                    f"¿Hambre? Ven, te invito a algo.",
+                    f"El pan de esta mañana estaba especialmente bueno.",
+                ]
+                expresion = "feliz"
+            else:
+                opciones = [
+                    f"Hay una posada cerca de aquí­.",
+                    f"No es hora de comer todavía.",
+                    f"¿Comida? Supongo que encontrarás algo.",
+                ]
+                expresion = "neutral"
+            pose = "relajada"
+            mirada = "directa"
+
+        elif es_pregunta:
+            if inteligente > 0.7:
+                opciones = [
+                    f"Es una buena pregunta. Déjame pensar...",
+                    f"Creo que la respuesta está en los archivos de la biblioteca.",
+                    f"Hmm. Hay varias formas de verlo.",
+                ]
+                expresion = "neutral"
+                pose = "inclinada_hacia_delante"
+            elif chismosa > 0.5:
+                opciones = [
+                    f"¿Yo? ¡Yo sé un montón de cosas! Te cuento...",
+                    f"Eso me lo pregunta mucha gente. Mira...",
+                    f"¡Ay, esa historia es larga! Siéntate.",
+                ]
+                expresion = "feliz"
+                pose = "inclinada_hacia_delante"
+            else:
+                opciones = [
+                    f"No estoy seguro/a. ¿Por qué preguntas?",
+                    f"Mmm. No sabría decirte.",
+                    f"Esa es una pregunta difícil.",
+                ]
+                expresion = "neutral"
+                pose = "relajada"
+            mirada = "directa"
+
+        else:
+            # Respuesta genérica variada según personalidad
+            if sociable > 0.7:
+                opciones = [
+                    f"¿En serio? Cuéntame más.",
+                    f"Interesante. ¿Y qué pasó después?",
+                    f"Te escucho. Continúa.",
+                    f"¡No me digas! ¿De verdad?",
+                ]
+                expresion = "feliz"
+            elif reservada > 0.7:
+                opciones = [
+                    f"Ya veo.",
+                    f"Mmm.",
+                    f"Entiendo.",
+                    f"...",
+                ]
+                expresion = "neutral"
+                mirada = "esquiva"
+            elif orgulloso > 0.7:
+                opciones = [
+                    f"Hmph. Ya lo sabía.",
+                    f"No me impresiona.",
+                    f"Eso es obvio.",
+                ]
+                expresion = "neutral"
+                pose = "brazos_cruzados"
+            else:
+                opciones = [
+                    f"¿Ah, sí? Interesante.",
+                    f"No lo había pensado así.",
+                    f"Veo, veo...",
+                    f"¿Y tú qué opinas?",
+                ]
+                expresion = "neutral"
+            pose = pose if "pose" in dir() else "relajada"
+            mirada = mirada if "mirada" in dir() else "directa"
+
+        dialogo = rng.choice(opciones)
+
         return {
-            "dialogo": f"{nombre} te escucha atentamente. \"Interesante...\"",
-            "expresion": "neutral",
-            "pose": "relajada",
-            "mirada": "directa",
+            "dialogo": dialogo,
+            "expresion": expresion,
+            "pose": pose,
+            "mirada": mirada,
         }

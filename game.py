@@ -996,6 +996,93 @@ class Game:
 
         return msg
 
+    def accion_combate_turno_enemigo(self) -> str:
+        """Procesa el turno de un enemigo o compañero autónomo."""
+        if not self.combate_actual:
+            return "No hay combate en curso."
+
+        char = self._get_char()
+        actual = self.combate_actual.combatiente_actual()
+        if not actual:
+            return "No hay turno actual."
+
+        if actual.es_protagonista:
+            return "Es tu turno."
+
+        msg = ""
+
+        if actual.es_enemigo:
+            # El enemigo ataca a un objetivo aleatorio (protagonista o aliados)
+            objetivos = [c for c in self.combate_actual.combatientes.values()
+                         if c.esta_vivo() and not c.es_enemigo]
+            if not objetivos:
+                return "No hay objetivos válidos."
+
+            objetivo = self.rng.choice(objetivos)
+            potencia = 6 + self.rng.randint(0, 4)
+            golpe = calcular_dano(actual, objetivo, potencia, es_magico=False, rng=self.rng)
+            murio = objetivo.aplicar_dano(golpe.dano_final)
+
+            self.combate_actual.registro.append(golpe)
+
+            msg = (f"👹 {actual.nombre} ataca a {objetivo.nombre}.\n"
+                   f"   Daño: {golpe.dano_base} × {golpe.factor_aleatorio} = {golpe.dano_final}\n"
+                   f"   {objetivo.nombre}: {objetivo.vida}/{objetivo.vida_max} HP")
+
+            if murio:
+                msg += f"\n💀 {objetivo.nombre} ha caído!"
+                # Si era el protagonista, sincronizar vida con el Character
+                if objetivo.es_protagonista and char:
+                    char.vida = 0
+                    char.viva = False
+                    self._sync_char(char)
+            elif objetivo.es_protagonista and char:
+                # Sincronizar vida del protagonista con el Character
+                char.vida = objetivo.vida
+                self._sync_char(char)
+
+        else:
+            # Compañero autónomo: decide su acción
+            from rules.combat import decidir_accion_companero, ComandoCombate
+            decision = decidir_accion_companero(actual, self.combate_actual, self.rng)
+            comando = decision.get("comando")
+
+            if comando == ComandoCombate.ATACAR:
+                objetivo_id = decision.get("objetivo_id")
+                objetivo = self.combate_actual.combatientes.get(objetivo_id)
+                if objetivo and objetivo.esta_vivo():
+                    golpe = calcular_dano(actual, objetivo, 6, rng=self.rng)
+                    objetivo.aplicar_dano(golpe.dano_final)
+                    self.combate_actual.registro.append(golpe)
+                    msg = (f"🗡️ {actual.nombre} ataca a {objetivo.nombre}. "
+                           f"Daño: {golpe.dano_final}. "
+                           f"{objetivo.nombre}: {objetivo.vida}/{objetivo.vida_max} HP")
+            elif comando == ComandoCombate.DEFENDER:
+                actual.defendiendo = True
+                msg = f"🛡️ {actual.nombre} se pone en guardia."
+            else:
+                msg = f"{actual.nombre} duda qué hacer..."
+
+        # Verificar fin de combate
+        fin = self.combate_actual.verificar_fin()
+        if fin:
+            msg += f"\n\n🏆 ¡Combate terminado: {fin}!"
+            if fin == "victoria" and char:
+                exp = 50 * len([c for c in self.combate_actual.combatientes.values() if c.es_enemigo])
+                mensajes_exp = ganar_experiencia(char, exp)
+                for m in mensajes_exp:
+                    msg += f"\n{m}"
+                self._sync_char(char)
+            self.combate_actual = None
+        else:
+            self.combate_actual.avanzar_turno()
+            sig = self.combate_actual.combatiente_actual()
+            if sig:
+                msg += f"\n\n▶ Turno de: {sig.nombre}"
+
+        self._guardar("combate_turno_enemigo", {}, {"resultado": msg[:200]})
+        return msg
+
     def accion_ver_impresion(self, npc_id: str) -> str:
         """Muestra la impresión textual de un NPC (sin valores numéricos)."""
         npc_data = self.state.npcs.get(npc_id)

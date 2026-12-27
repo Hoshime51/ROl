@@ -686,14 +686,30 @@ async function combatAttack(objetivoId) {
 }
 
 async function processEnemyTurn() {
-    // El enemigo ataca automáticamente al jugador
-    const data = await api("/combat");
-    if (!data.en_combate || data.es_turno_jugador || data.terminado) {
+    const combatData = await api("/combat");
+    if (!combatData.en_combate || combatData.es_turno_jugador || combatData.terminado) {
         updateCombatUI();
         return;
     }
-    // Simular ataque enemigo (el backend debería manejarlo, por ahora simamos)
-    addNarrative("El enemigo ataca...", "combat");
+
+    const data = await api("/action/turno_enemigo", { method: "POST", body: {} });
+    if (data.resultado) {
+        addNarrative(data.resultado, "combat");
+        const log = document.getElementById("combat-log");
+        const entry = document.createElement("div");
+        entry.textContent = data.resultado;
+        log.appendChild(entry);
+        log.scrollTop = log.scrollHeight;
+    }
+    if (data.state) {
+        gameState = data.state;
+        updateCharacterPanel(data.state.character);
+    }
+    if (data.muerte) {
+        addNarrative(data.muerte, "error");
+        document.getElementById("combat-modal").classList.add("hidden");
+        return;
+    }
     updateCombatUI();
 }
 

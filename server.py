@@ -260,6 +260,8 @@ def api_action(accion):
     elif accion == "atacar":
         objetivo_id = data.get("objetivo_id", "")
         resultado = game.accion_combate_atacar(objetivo_id)
+    elif accion == "turno_enemigo":
+        resultado = game.accion_combate_turno_enemigo()
     elif accion == "guardar":
         game._guardar("manual_web", {}, {})
         resultado = "✅ Partida guardada."
